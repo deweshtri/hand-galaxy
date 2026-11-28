@@ -12,8 +12,8 @@
 <style>
 :root{--panel:rgba(14,16,32,.86);--text:#eef0ff;--muted:#9aa0c8;--accent:#8a7dff;--border:rgba(255,255,255,.12);--bad:#ff6b7a;--good:#5dffa8}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;color:var(--text);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
-#gl{position:fixed;inset:0;display:block;touch-action:none}
+html,body{margin:0;height:100%;height:100dvh;background:#000;color:var(--text);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
 .top>*{pointer-events:auto}
 .title{font-weight:800;letter-spacing:.04em;padding:8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--border)}
@@ -40,16 +40,18 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
 #status ol{margin:6px 0 0 18px;padding:0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px;box-shadow:0 0 8px var(--bad);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.35}}
-#preview{position:fixed;left:12px;top:70px;width:200px;border-radius:12px;border:1px solid var(--border);transform:scaleX(-1);z-index:4;display:none;background:#000}
+#radar{position:fixed;left:12px;top:72px;width:110px;height:110px;border-radius:14px;border:1px solid var(--border);background:rgba(10,12,28,.6);z-index:4;display:none}
 #gesture{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--border);font-size:15px;z-index:7;display:none;white-space:nowrap}
 .help{font-size:12px;color:var(--muted);line-height:1.7}
 .hidden{display:none!important}
-@media (max-width:640px){#panel{top:auto;height:48vh}#cam{bottom:auto;top:70px}#preview{width:110px;top:auto;bottom:calc(48vh + 24px)}#gesture{top:auto;bottom:16px}}
+@media (max-width:700px) and (orientation:portrait){#panel,#help{top:auto!important;bottom:0!important;right:0!important;left:0;width:100%!important;height:52dvh;border-radius:18px 18px 0 0}#cam{left:8px;right:8px;width:auto;bottom:8px;padding:10px}#cam p{display:none}#gesture{top:auto;bottom:120px}.title small{display:none}button{padding:8px 10px}}
+@media (max-height:520px) and (orientation:landscape){.top{top:6px}.title small{display:none}#panel,#help{top:52px!important;bottom:6px!important;width:min(300px,45vw)!important}#cam{width:min(300px,42vw);bottom:6px;left:6px;padding:10px}#cam p{display:none}#radar{top:52px;width:80px;height:80px}#gesture{top:6px}button{padding:6px 10px}}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
-<video id="preview" playsinline muted></video>
+<video id="preview" playsinline muted style="display:none"></video>
+<canvas id="radar" width="150" height="150" title="What the camera sees of your hand (no picture of you)"></canvas>
 <div class="top">
   <div class="title">✋ HAND GALAXY<small>prototype v2 · made by Atharv Tripathi</small></div>
   <span class="sp"></span>
@@ -60,7 +62,7 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
 
 <section id="cam">
   <strong>Hand control</strong>
-  <p>Turn on your camera to shape the galaxy with your hands. <b>The camera only starts after you click the button and allow it.</b> The video stays on this device: nothing is uploaded or saved.</p>
+  <p>Turn on your camera to control the ball with your hand. <b>The camera only starts after you tap the button and allow it.</b> Your video is <b>never shown</b>, uploaded or saved: only the position of your hand is used, on this device.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="primary" id="camOn">✋ Enable hand control</button>
     <button id="camOff" class="hidden">■ Stop camera</button>
@@ -81,24 +83,21 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
   <div class="row"><label>Background stars</label><input type="checkbox" id="bgstars" checked></div>
   <div class="row"><label>Auto-spin</label><input type="checkbox" id="autospin"></div>
   <h3>CAMERA</h3>
-  <div class="row"><label>Show camera preview</label><input type="checkbox" id="showPrev" checked></div>
+  <div class="row"><label>Show hand outline (no video)</label><input type="checkbox" id="showPrev" checked></div>
   <div style="margin-top:12px"><button id="reset">Reset to default</button></div>
 </aside>
 
 <aside id="help" class="hidden" style="position:fixed;right:12px;top:70px;width:min(330px,calc(100vw - 24px));padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);z-index:7">
   <strong>Gestures</strong>
   <div class="help" style="margin-top:6px">
-    🖐️ <b>Move your hand</b>: the ball follows · closer / farther = bigger / smaller<br>
-    ☝️ <b>1 finger</b>: one ball (merge)<br>
-    ✌️ <b>2 fingers</b>: split into 2 · 🤟 <b>3</b>: into 3 · 🖖 <b>4</b>: into 4<br>
-    🤘 <b>Rock sign</b> (index + pinky): galaxy<br>
-    🤙 <b>Thumb + pinky</b>: ringed planet<br>
-    👍 <b>Thumbs up</b>: heart<br>
-    ✊ <b>Fist</b>: collapses and charges up<br>
-    🖐️ <b>Spread all 5 fingers</b>: explodes<br>
-    🤏 <b>Pinch and drag</b>: rotate<br>
+    ✋ <b>Open hand</b>: nothing happens, so you can rest and decide<br>
+    🤏 <b>Pinch = grab</b>: move it · pull closer / push away to resize · twist to rotate · let go and it stays<br>
+    ☝️ <b>1 finger</b> (hold): one ball<br>
+    ✌️ <b>2 fingers</b> (hold): split in 2 · 🤟 <b>3</b>: in 3 · 🖖 <b>4</b>: in 4<br>
+    🤘 <b>Rock sign</b> (hold): galaxy · 🤙 <b>thumb + pinky</b>: ringed planet · 👍 <b>thumbs up</b>: heart<br>
+    ✊ <b>Fist</b>: charges up · then 🖐️ <b>open your hand</b>: burst!<br>
     🙌 <b>Two hands</b> (phone propped up): one ball in each hand · 🫶 two-hand heart<br>
-    <b>No camera?</b> Drag = move · two-finger pinch = size · two-finger twist = rotate · double-tap = explode
+    <b>No camera?</b> Drag = move · pinch = size · two-finger twist = rotate · double-tap = burst
   </div>
   <div style="margin-top:10px"><button id="closeHelp">Close</button></div>
 </aside>
@@ -119,24 +118,25 @@ const $ = id => document.getElementById(id);
 const PALETTES = { realistic: null, nebula: ['#7a5cff', '#ff5ec8'], sunfire: ['#ffd36b', '#ff3a2a'], aurora: ['#2bffb0', '#2a7dff'], ice: ['#e6fbff', '#3a8dff'], rainbow: 'rainbow', custom: 'custom' };
 const SHAPES = { orb: '🔮 Energy ball', galaxy: '🌌 Galaxy', ring: '🪐 Ringed planet', heart: '💖 Heart', helix: '🧬 DNA helix', sphere: '✨ Star sphere' };
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 22000 : 50000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, showPrev: true };
+const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 30000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, showPrev: true };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v3') || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem('handgalaxy_v3', JSON.stringify(S)); } catch {} };
 
 // ---------------- three.js scene
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(MOBILE ? 1.5 : 2, devicePixelRatio || 1));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100); camera.position.set(0, 0, 4);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.8, 0.5, 0.06); composer.addPass(bloom);
 composer.addPass(new OutputPass());
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); bloom.resolution.set(w, h); }
-addEventListener('resize', resize); resize();
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); bloom.resolution.set(w, h); }
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); if (window.visualViewport) visualViewport.addEventListener('resize', resize); resize();
 const halfH = Math.tan(THREE.MathUtils.degToRad(25)) * 4;   // visible half-height at z = 0
 const toWorld = (nx, ny) => [(nx - 0.5) * 2 * halfH * camera.aspect, -(ny - 0.5) * 2 * halfH];
+const unit = () => Math.min(1, camera.aspect);        // portrait screens: scale to the width
 
 const pointVS = `attribute vec3 color; attribute float size; attribute float phase; uniform float uSize; uniform float uTime; uniform float uTwinkle; uniform float uPR; varying vec3 vColor;
 void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); float tw = 1.0 - uTwinkle * 0.45 * (0.5 + 0.5 * sin(uTime * 2.2 + phase));
@@ -153,7 +153,21 @@ const bgMat = mkMat(); const bg = new THREE.Points(bgGeo, bgMat); scene.add(bg);
 
 // ---------------- the shape-shifting star cloud
 const TAU = Math.PI * 2, gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
-let N = 0, cur, tgt, tval, grp, geo, mat, pts, sizeA, colA, offX, offY;
+let N = 0, posA, posB, tval, geo, mat, pts, sizeA, colA, morph = 1;
+const galaxyVS = `attribute vec3 posA; attribute vec3 posB; attribute vec3 color; attribute float size; attribute float phase; attribute float grp;
+uniform float uMorph, uShrink, uExplode, uYaw, uPitch, uScale, uBalls, uBallsOld, uBallMix, uSize, uTime, uTwinkle, uPR;
+uniform vec2 uCen[4]; uniform vec2 uCenOld[4]; varying vec3 vColor;
+void main(){
+  vec3 p = mix(posA, posB, uMorph);
+  p *= uShrink * (1.0 + uExplode * (0.6 + 1.2 * fract(phase * 0.6180339)));
+  float cy = cos(uYaw), sy = sin(uYaw); vec3 q = vec3(p.x * cy - p.z * sy, p.y, p.x * sy + p.z * cy);
+  float cx = cos(uPitch), sx = sin(uPitch); vec3 r = vec3(q.x, q.y * cx - q.z * sx, q.y * sx + q.z * cx);
+  int g = int(mod(grp, uBalls)), go = int(mod(grp, uBallsOld));
+  vec2 c = mix(uCenOld[go], uCen[g], uBallMix);
+  vec4 mv = modelViewMatrix * vec4(c + r.xy * uScale, r.z * uScale, 1.0);
+  float tw = 1.0 - uTwinkle * 0.45 * (0.5 + 0.5 * sin(uTime * 2.2 + phase));
+  vColor = color * tw; gl_PointSize = size * uSize * uPR * (3.2 / -mv.z); gl_Position = projectionMatrix * mv;
+}`;
 function shapePoint(shape, i, n) {   // returns [x,y,z,t]; t in 0..1 drives colour (0 = core / warm, 1 = outer / cool)
   if (shape === 'galaxy') {
     const u = Math.random();
@@ -186,20 +200,33 @@ function shapePoint(shape, i, n) {   // returns [x,y,z,t]; t in 0..1 drives colo
 }
 function build() {
   if (pts) { scene.remove(pts); geo.dispose(); }
-  N = S.count; cur = new Float32Array(N * 3); tgt = new Float32Array(N * 3); tval = new Float32Array(N); grp = new Uint8Array(N); offX = new Float32Array(N); offY = new Float32Array(N);
-  sizeA = new Float32Array(N); colA = new Float32Array(N * 3); const ph = new Float32Array(N), disp = new Float32Array(N * 3);
+  N = S.count; posA = new Float32Array(N * 3); posB = new Float32Array(N * 3); tval = new Float32Array(N);
+  sizeA = new Float32Array(N); colA = new Float32Array(N * 3); const ph = new Float32Array(N), grp = new Float32Array(N);
   for (let i = 0; i < N; i++) { grp[i] = i % 12; ph[i] = Math.random() * TAU; sizeA[i] = 0.5 + Math.pow(Math.random(), 4) * 2.2; }
   geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(disp, 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.setAttribute('size', new THREE.BufferAttribute(sizeA, 1)); geo.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
-  mat = mat || mkMat(); pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
-  setShape(S.shape, true); for (let i = 0; i < N * 3; i++) cur[i] = tgt[i] * 3.5;
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  geo.setAttribute('posA', new THREE.BufferAttribute(posA, 3)); geo.setAttribute('posB', new THREE.BufferAttribute(posB, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.setAttribute('size', new THREE.BufferAttribute(sizeA, 1));
+  geo.setAttribute('phase', new THREE.BufferAttribute(ph, 1)); geo.setAttribute('grp', new THREE.BufferAttribute(grp, 1));
+  mat = mat || new THREE.ShaderMaterial({ vertexShader: galaxyVS, fragmentShader: pointFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uMorph: { value: 0 }, uShrink: { value: 1 }, uExplode: { value: 0 }, uYaw: { value: 0 }, uPitch: { value: 0 }, uScale: { value: 1 }, uBalls: { value: 1 }, uBallsOld: { value: 1 }, uBallMix: { value: 1 },
+      uCen: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, uCenOld: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) },
+      uSize: { value: 1 }, uTime: { value: 0 }, uTwinkle: { value: 1 }, uPR: { value: renderer.getPixelRatio() } } });
+  pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  setShape(S.shape, true);
+  for (let i = 0; i < N * 3; i++) posA[i] = posB[i] * 3.5; morph = 0; geo.attributes.posA.needsUpdate = true;
 }
 function setShape(k, silent) {
   S.shape = k; save(); buildPanel();
-  for (let i = 0; i < N; i++) { const [x, y, z, t] = shapePoint(k, i, N); tgt[i * 3] = x; tgt[i * 3 + 1] = y; tgt[i * 3 + 2] = z; tval[i] = Math.max(0, Math.min(1, t)); }
+  if (posB) {   // start the morph from wherever the stars are right now
+    const e = morphEase(morph);
+    for (let i = 0; i < N * 3; i++) posA[i] += (posB[i] - posA[i]) * e;
+    for (let i = 0; i < N; i++) { const [x, y, z, t] = shapePoint(k, i, N); posB[i * 3] = x; posB[i * 3 + 1] = y; posB[i * 3 + 2] = z; tval[i] = Math.max(0, Math.min(1, t)); }
+    morph = 0; geo.attributes.posA.needsUpdate = true; geo.attributes.posB.needsUpdate = true;
+  }
   recolor(); if (!silent) flash(SHAPES[k]);
 }
+const morphEase = m => m <= 0 ? 0 : m >= 1 ? 1 : 1 - Math.pow(1 - m, 3);
 const hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 function recolor() {
   const pal = PALETTES[S.palette];
@@ -276,7 +303,14 @@ addEventListener('keyup', e => { if (e.code === 'Space') C.collapse = 0; });
 let camRunning = false, stream = null, landmarker = null, raf = 0, lastVT = -1;
 const video = $('preview');
 const setStatus = h => { $('status').innerHTML = h; };
-function updatePreview() { video.style.display = camRunning && S.showPrev ? 'block' : 'none'; }
+function updatePreview() { $('radar').style.display = camRunning && S.showPrev ? 'block' : 'none'; }
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawRadar(hands) {
+  const r = $('radar'), x = r.getContext('2d'); x.clearRect(0, 0, 150, 150);
+  hands.forEach((h, n) => { x.strokeStyle = n ? '#ff8ad8' : '#8ad4ff'; x.lineWidth = 3; x.lineCap = 'round';
+    for (const [a, b] of BONES) { x.beginPath(); x.moveTo((1 - h.lm[a].x) * 150, h.lm[a].y * 150); x.lineTo((1 - h.lm[b].x) * 150, h.lm[b].y * 150); x.stroke(); } });
+  if (!hands.length) { x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '13px Inter'; x.textAlign = 'center'; x.fillText('show your hand', 75, 80); }
+}
 const isMac = /Mac/.test(navigator.platform || navigator.userAgent);
 const FIX_BLOCKED = `<ol><li>Click the <b>camera / 🔒 icon</b> at the left of the address bar → <b>Camera → Allow</b>, then reload this page.</li>${isMac ? '<li>On a Mac also check <b>System Settings → Privacy &amp; Security → Camera</b> → turn on <b>Google Chrome</b> (then quit and reopen Chrome).</li>' : ''}</ol>`;
 $('camOn').onclick = async () => {
@@ -285,7 +319,7 @@ $('camOn').onclick = async () => {
   if (state === 'denied') { setStatus('<span style="color:var(--bad)"><b>The camera is blocked for this page</b>, so your browser won\'t ask again.</span> To allow it:' + FIX_BLOCKED); return; }
   $('camOn').disabled = true; setStatus('Your browser should now ask: <b>"Allow camera?"</b> Look at the top of the window ↑');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } }, audio: false });
   } catch (err) {
     stream = null; $('camOn').disabled = false;
     const n = err && err.name;
@@ -329,86 +363,103 @@ function analyse(lm) {
   return { lm, hand, palm: { x: 1 - palm.x, y: palm.y }, ext, fingers: ext.filter(Boolean).length, thumbOut, pinch: dist(lm[4], lm[8]) < hand * 0.25, spread: dist(lm[8], lm[20]) / hand };
 }
 function holdFor(what, ms, now) { if (hold.what !== what) { hold = { what, since: now }; return false; } return now - hold.since > ms; }
-function sizeFrom(h) { return Math.min(2.4, Math.max(0.4, (h - 0.07) / 0.15 * 0.9 + 0.5)); }
+let grab = null, charged = 0, coolUntil = 0;
+const roll = h => Math.atan2(h.lm[9].x - h.lm[0].x, -(h.lm[9].y - h.lm[0].y));
 function track() {
   if (!camRunning) return;
   raf = requestAnimationFrame(track);
   if (video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
   const now = performance.now(), res = landmarker.detectForVideo(video, now), hands = (res.landmarks || []).map(analyse);
+  if (S.showPrev) drawRadar(hands);
   let label = '';
-  C.collapse = 0; C.explode = 0;
-  if (hands.length === 2) {                         // one ball in each hand (or a two-hand heart)
+  C.collapse = 0;
+  if (hands.length === 2) {
     const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
     if (dist(a.lm[4], b.lm[4]) < hs * 0.6 && dist(a.lm[8], b.lm[8]) < hs * 0.6) {
-      C.twoHands = 0; C.ax = C.bx = (a.palm.x + b.palm.x) / 2; C.ay = C.by = (a.palm.y + b.palm.y) / 2; label = '🫶 Heart';
-      if (holdFor('heart2', 300, now) && S.shape !== 'heart') setShape('heart');
+      label = '🫶 Heart'; if (holdFor('heart2', 350, now) && S.shape !== 'heart' && now > coolUntil) { setShape('heart'); coolUntil = now + 900; }
     } else { C.twoHands = 1; C.ax = a.palm.x; C.ay = a.palm.y; C.bx = b.palm.x; C.by = b.palm.y; label = '🙌 One ball in each hand'; hold = { what: '', since: 0 }; }
-    C.size = sizeFrom(hs) * 0.75; pinchPrev = null;
+    grab = null;
   } else if (hands.length === 1) {
-    const h = hands[0], [I, M, R, P] = h.ext; C.twoHands = 0; C.ax = C.bx = h.palm.x; C.ay = C.by = h.palm.y; C.size = sizeFrom(h.hand);
-    if (h.pinch && !M) { if (pinchPrev) { velY += (h.palm.x - pinchPrev.x) * 9; velX += (h.palm.y - pinchPrev.y) * 9; } pinchPrev = h.palm; label = '🤏 Rotate'; hold = { what: '', since: 0 }; }
-    else {
-      pinchPrev = null;
+    const h = hands[0], [I, M, R, P] = h.ext;
+    if (C.twoHands) { C.twoHands = 0; C.ax = C.bx = (C.ax + C.bx) / 2; C.ay = C.by = (C.ay + C.by) / 2; }
+    if (h.pinch && !M) {
+      if (!grab) grab = { px: h.palm.x, py: h.palm.y, ax: C.ax, ay: C.ay, hand: h.hand, size: C.size, roll: roll(h) };
+      C.ax = C.bx = grab.ax + (h.palm.x - grab.px) * 1.3; C.ay = C.by = grab.ay + (h.palm.y - grab.py) * 1.3;
+      C.size = Math.min(2.4, Math.max(0.35, grab.size * Math.pow(h.hand / grab.hand, 1.4)));
+      const rr = roll(h); velY += (rr - grab.roll) * 2.5; grab.roll = rr;
+      label = '🤏 Holding: move · pull to resize · twist to rotate'; hold = { what: '', since: 0 };
+    } else {
+      if (grab) { grab = null; label = '✋ Let go'; }
       let act = null;
       if (!I && !M && !R && !P) act = h.thumbOut ? 'heart' : 'fist';
-      else if (I && M && R && P) act = h.thumbOut && h.spread > 1.15 ? 'explode' : 'b4';
+      else if (I && M && R && P) act = 'open';
       else if (I && !M && !R && P) act = 'galaxy';
       else if (!I && !M && !R && P && h.thumbOut) act = 'ring';
       else if (I && !M && !R && !P) act = 'b1';
       else if (I && M && !R && !P) act = 'b2';
       else if (I && M && R && !P) act = 'b3';
-      if (act === 'fist') { C.collapse = 1; label = '✊ Charging'; hold = { what: '', since: 0 }; }
-      else if (act === 'explode') { C.explode = 1; label = '🖐️ Explode'; hold = { what: '', since: 0 }; }
-      else if (act && act[0] === 'b') {
-        const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3', '🖖 Split in 4'][n];
-        if (holdFor(act, 300, now) && C.balls !== n) { C.balls = n; if (n === 1 && S.shape !== 'orb') setShape('orb', true); }
-      } else if (act) {
-        label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet', heart: '👍 Heart' }[act];
-        if (holdFor(act, 400, now) && S.shape !== act) setShape(act);
-      } else { label = '🖐️ Move'; hold = { what: '', since: 0 }; }
+      if (act === 'fist') { C.collapse = 1; charged = Math.min(1, charged + 0.05); label = charged >= 1 ? '✊ Charged! open your hand to burst' : '✊ Charging...'; hold = { what: '', since: 0 }; }
+      else if (act === 'open') {
+        if (charged >= 0.6) { C.explode = 1.3; V.explode = 1.3; flash('💥 Burst!'); }
+        else if (!label) label = '✋ Ready (pinch to grab)';
+        charged = 0; hold = { what: '', since: 0 };
+      } else if (act && now > coolUntil) {
+        charged = 0;
+        if (act[0] === 'b') {
+          const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3', '🖖 Split in 4'][n] + ' (hold)';
+          if (holdFor(act, 450, now) && C.balls !== n) { C.balls = n; if (n === 1 && S.shape !== 'orb') setShape('orb', true); flash(label.replace(' (hold)', '')); coolUntil = now + 900; }
+        } else {
+          label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet', heart: '👍 Heart' }[act] + ' (hold)';
+          if (holdFor(act, 500, now) && S.shape !== act) { setShape(act); coolUntil = now + 900; }
+        }
+      } else if (!act) { charged = 0; hold = { what: '', since: 0 }; if (!label) label = '✋ Ready (pinch to grab)'; }
     }
-  } else { pinchPrev = null; hold = { what: '', since: 0 }; C.twoHands = 0; }
+  } else { grab = null; charged = 0; hold = { what: '', since: 0 }; C.twoHands = 0; }
   const g = $('gesture'); if (now > flashT) { if (label) { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
 }
 
-// ---------------- animate
-const disp = () => geo.attributes.position.array;
-let last = performance.now();
+// ---------------- animate (cheap: the graphics chip moves the stars)
+let last = performance.now(), ballsNow = 1, ballMix = 1, scaleS = 1.25;
+const cenNow = [0, 1, 2, 3].map(() => [0, 0]), cenOld = [0, 1, 2, 3].map(() => [0, 0]);
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; const time = now / 1000;
-  const k = 1 - Math.pow(0.002, dt);
-  for (const key of ['ax', 'ay', 'bx', 'by', 'size', 'collapse', 'split']) V[key] += (C[key] - V[key]) * k;
-  const balls = C.twoHands ? 2 : C.balls; V.spread += ((balls > 1 ? 1 : 0) - V.spread) * k;
-  V.explode += (C.explode - V.explode) * (1 - Math.pow(0.03, dt));
-  // rotation only from you (pinch / drag), with inertia that settles; optional auto-spin
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; const time = now / 1000;
+  const k = 1 - Math.pow(0.00002, dt);
+  for (const key of ['ax', 'ay', 'bx', 'by', 'size', 'collapse']) V[key] += (C[key] - V[key]) * k;
+  V.explode += (C.explode - V.explode) * (1 - Math.pow(0.03, dt)); C.explode *= Math.pow(0.02, dt);
   rotY += velY * dt * 6; rotX += velX * dt * 6; velY *= Math.pow(0.04, dt); velX *= Math.pow(0.04, dt);
   if (S.autospin) rotY += dt * 0.15;
   rotX = Math.max(-1.5, Math.min(1.5, rotX));
-  const flatShape = S.shape === 'galaxy' || S.shape === 'ring';
-  const baseTilt = flatShape ? 0 : -0.9;            // upright shapes face the camera
-  const cX = Math.cos(rotX + baseTilt), sX = Math.sin(rotX + baseTilt), cY = Math.cos(rotY), sY = Math.sin(rotY);
+  const baseTilt = (S.shape === 'galaxy' || S.shape === 'ring') ? 0 : -0.9;
   const [axw, ayw] = toWorld(V.ax, V.ay), [bxw, byw] = toWorld(V.bx, V.by);
-  const centres = [];
-  if (C.twoHands) { centres.push([axw, ayw], [bxw, byw]); }
-  else { const R = 0.95 * V.size * (balls === 2 ? 1 : 1.15); for (let g = 0; g < balls; g++) { const a = -Math.PI / 2 + g / balls * TAU + (balls === 2 ? Math.PI / 2 : 0); centres.push([axw + Math.cos(a) * R * (balls > 1 ? 1 : 0), ayw + Math.sin(a) * R * (balls > 1 ? 1 : 0)]); } }
-  { const hw = halfH * camera.aspect, rr = 0.55 * V.size / (1 + 0.42 * (balls - 1));      // keep every ball on screen
-    for (const c of centres) { c[0] = Math.max(-hw + rr, Math.min(hw - rr, c[0])); c[1] = Math.max(-halfH + rr, Math.min(halfH - rr, c[1])); } }
-  const scale = 1.25 * V.size / (1 + 0.42 * (balls - 1) * (C.twoHands ? 0 : 1)), shrink = 1 - V.collapse * 0.9, m = 1 - Math.pow(0.03, dt), d = disp(), mo = 1 - Math.pow(0.004, dt);
-  for (let i = 0; i < N; i++) {
-    const j = i * 3, gr = 1 + V.explode * (0.6 + 1.2 * ((i * 0.618034) % 1));
-    const tx = tgt[j] * shrink * gr, ty = tgt[j + 1] * shrink * gr, tz = tgt[j + 2] * shrink * gr;
-    cur[j] += (tx - cur[j]) * m; cur[j + 1] += (ty - cur[j + 1]) * m; cur[j + 2] += (tz - cur[j + 2]) * m;
-    // rotate: yaw then pitch
-    let x = cur[j] * cY - cur[j + 2] * sY, z = cur[j] * sY + cur[j + 2] * cY, y = cur[j + 1];
-    const y2 = y * cX - z * sX, z2 = y * sX + z * cX;
-    const c = centres[grp[i] % centres.length];
-    offX[i] += (c[0] - offX[i]) * mo; offY[i] += (c[1] - offY[i]) * mo;
-    d[j] = offX[i] + x * scale; d[j + 1] = offY[i] + y2 * scale; d[j + 2] = z2 * scale;
+  // layout: balls in a row (landscape) or a column (portrait), each sized to fit, the whole group kept on screen
+  const balls = C.twoHands ? 2 : C.balls, centres = [], hw = halfH * camera.aspect, hh = halfH;
+  const SHAPE_R = { orb: 0.45, galaxy: 1.0, ring: 1.05, heart: 0.9, helix: 1.0, sphere: 0.74 }[S.shape] || 1;
+  let scale = Math.min(1.25 * V.size * unit(), Math.min(hw, hh) * 0.9 / SHAPE_R);
+  if (C.twoHands) {
+    scale = Math.min(scale, Math.min(hw, hh) * 0.55 / SHAPE_R); const rb = SHAPE_R * scale;
+    for (const [x, y] of [[axw, ayw], [bxw, byw]]) centres.push([Math.max(-hw + rb, Math.min(hw - rb, x)), Math.max(-hh + rb, Math.min(hh - rb, y))]);
+  } else if (balls === 1) {
+    const rb = SHAPE_R * scale; centres.push([Math.max(-hw + rb, Math.min(hw - rb, axw)), Math.max(-hh + rb, Math.min(hh - rb, ayw))]);
+  } else {
+    const horiz = hw >= hh, long = horiz ? hw : hh, short = horiz ? hh : hw, cell = (2 * long * 0.94) / balls;
+    scale = Math.min(scale, (cell * 0.46) / SHAPE_R, (short * 0.9) / SHAPE_R);
+    const rb = SHAPE_R * scale, gap = Math.max(cell, 2 * rb * 1.08), half = gap * (balls - 1) / 2 + rb;
+    let cx = horiz ? axw : ayw, cy = horiz ? ayw : axw;
+    cx = Math.max(-long + half, Math.min(long - half, cx)); cy = Math.max(-short + rb, Math.min(short - rb, cy));
+    for (let g = 0; g < balls; g++) { const o = cx + (g - (balls - 1) / 2) * gap; centres.push(horiz ? [o, cy] : [cy, -o]); }
   }
-  geo.attributes.position.needsUpdate = true;
-  mat.uniforms.uTime.value = time; mat.uniforms.uSize.value = S.psize * (1 + V.collapse * 0.5); mat.uniforms.uTwinkle.value = S.twinkle ? 1 : 0;
+  // when the number of balls changes, stars glide from their old ball to their new one
+  if (balls !== ballsNow) { for (let g = 0; g < 4; g++) { cenOld[g][0] = cenNow[g][0]; cenOld[g][1] = cenNow[g][1]; } mat.uniforms.uBallsOld.value = ballsNow; ballsNow = balls; ballMix = 0; for (let g = 0; g < balls; g++) { cenNow[g][0] = centres[g][0]; cenNow[g][1] = centres[g][1]; } }
+  for (let g = 0; g < balls; g++) { cenNow[g][0] += (centres[g][0] - cenNow[g][0]) * k; cenNow[g][1] += (centres[g][1] - cenNow[g][1]) * k; }
+  ballMix = Math.min(1, ballMix + dt / 0.45); scaleS += (scale - scaleS) * (1 - Math.pow(0.0005, dt));
+  morph = Math.min(1, morph + dt / 0.7);
+  const u = mat.uniforms;
+  for (let g = 0; g < 4; g++) { u.uCen.value[g].set(cenNow[g][0], cenNow[g][1]); u.uCenOld.value[g].set(cenOld[g][0], cenOld[g][1]); }
+  u.uBalls.value = balls; u.uBallMix.value = 1 - Math.pow(1 - ballMix, 3); u.uScale.value = scaleS; u.uMorph.value = morphEase(morph);
+  u.uShrink.value = 1 - V.collapse * 0.9; u.uExplode.value = V.explode; u.uYaw.value = rotY; u.uPitch.value = rotX + baseTilt;
+  u.uTime.value = time; u.uSize.value = S.psize * (1 + V.collapse * 0.5); u.uTwinkle.value = S.twinkle ? 1 : 0;
   bgMat.uniforms.uTime.value = time; bg.visible = S.bgstars;
   bloom.strength = 0.25 + S.glow / 100 * 1.4 + V.collapse * 0.6;
   composer.render();
