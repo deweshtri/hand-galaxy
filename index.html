@@ -59,6 +59,7 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
   <button id="panelBtn">🎨 Customise</button>
 </div>
 <div id="gesture"></div>
+<div id="meter" style="position:fixed;right:8px;top:62px;z-index:8;font:12px/1.4 ui-monospace,Menlo,monospace;color:#9fffc8;background:rgba(0,0,0,.55);padding:6px 8px;border-radius:8px;display:none;white-space:pre"></div>
 
 <section id="cam">
   <strong>Hand control</strong>
@@ -82,6 +83,8 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
   <div class="row"><label>Twinkle</label><input type="checkbox" id="twinkle" checked></div>
   <div class="row"><label>Background stars</label><input type="checkbox" id="bgstars" checked></div>
   <div class="row"><label>Auto-spin</label><input type="checkbox" id="autospin"></div>
+  <div class="row"><label>Two-hand gestures (slower)</label><input type="checkbox" id="twohands"></div>
+  <div class="row"><label>Speed meter</label><input type="checkbox" id="meterOn" checked></div>
   <h3>CAMERA</h3>
   <div style="margin-top:12px"><button id="reset">Reset to default</button></div>
 </aside>
@@ -118,7 +121,7 @@ const $ = id => document.getElementById(id);
 const PALETTES = { realistic: null, nebula: ['#7a5cff', '#ff5ec8'], sunfire: ['#ffd36b', '#ff3a2a'], aurora: ['#2bffb0', '#2a7dff'], ice: ['#e6fbff', '#3a8dff'], rainbow: 'rainbow', custom: 'custom' };
 const SHAPES = { orb: '🔮 Energy ball', galaxy: '🌌 Galaxy', ring: '🪐 Ringed planet', heart: '💖 Heart', helix: '🧬 DNA helix', sphere: '✨ Star sphere' };
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 20000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false };
+const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 20000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, twohands: false, meterOn: true };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v3') || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem('handgalaxy_v3', JSON.stringify(S)); } catch {} };
@@ -256,12 +259,12 @@ function buildPanel() {
     b.onclick = () => { S.palette = k; save(); buildPanel(); recolor(); }; pl.appendChild(b);
   });
   for (const id of ['count', 'psize', 'glow']) $(id).value = S[id];
-  for (const id of ['twinkle', 'bgstars', 'autospin']) $(id).checked = S[id];
+  for (const id of ['twinkle', 'bgstars', 'autospin', 'twohands', 'meterOn']) $(id).checked = S[id];
   $('c1').value = S.c1; $('c2').value = S.c2;
 }
 $('count').onchange = () => { S.count = +$('count').value; save(); build(); };
 for (const id of ['psize', 'glow']) $(id).oninput = () => { S[id] = +$(id).value; save(); };
-for (const id of ['twinkle', 'bgstars', 'autospin']) $(id).onchange = () => { S[id] = $(id).checked; save(); updatePreview(); };
+for (const id of ['twinkle', 'bgstars', 'autospin', 'twohands', 'meterOn']) $(id).onchange = () => { S[id] = $(id).checked; save(); if (id === 'twohands' && landmarker) landmarker.setOptions({ numHands: S.twohands ? 2 : 1 }); };
 for (const id of ['c1', 'c2']) $(id).oninput = () => { S[id] = $(id).value; S.palette = 'custom'; save(); buildPanel(); recolor(); };
 $('panelBtn').onclick = () => { $('help').classList.add('hidden'); $('panel').classList.toggle('hidden'); };
 $('helpBtn').onclick = () => { $('panel').classList.add('hidden'); $('help').classList.toggle('hidden'); };
@@ -300,7 +303,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.code === 'Space') C.collapse = 0; });
 
 // ---------------- camera (only after the click) with clear diagnostics
-let camRunning = false, stream = null, landmarker = null, raf = 0, lastVT = -1;
+let camRunning = false, stream = null, landmarker = null, raf = 0, lastVT = -1, trackMode = '', benchInfo = '';
+const stat = { frames: 0, dets: 0, found: 0, detMs: 0, t0: performance.now() };
 const video = $('preview');
 const setStatus = h => { $('status').innerHTML = h; };
 function updatePreview() {}
@@ -329,7 +333,14 @@ $('camOn').onclick = async () => {
     if (!landmarker) {
       const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/+esm');
       const fs = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm');
-      landmarker = await vision.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 2 });
+      const make = delegate => vision.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate }, runningMode: 'VIDEO', numHands: S.twohands ? 2 : 1 });
+      const bench = async lm => { let t = 0; for (let i = 0; i < 12; i++) { await new Promise(r => requestAnimationFrame(r)); const a = performance.now(); lm.detectForVideo(video, performance.now()); t += performance.now() - a; } return t / 12; };
+      setStatus('<span class="dot"></span>Camera <b>on</b> · finding the fastest setting for this device...');
+      let gpu = null, cpu = null, tg = 1e9, tc = 1e9;
+      try { gpu = await make('GPU'); tg = await bench(gpu); } catch (e) { gpu = null; }
+      try { cpu = await make('CPU'); tc = await bench(cpu); } catch (e) { cpu = null; }
+      if (tg <= tc && gpu) { landmarker = gpu; cpu?.close(); trackMode = 'GPU'; } else { landmarker = cpu; gpu?.close(); trackMode = 'CPU'; }
+      benchInfo = `GPU ${tg < 1e8 ? tg.toFixed(0) + 'ms' : 'n/a'} · CPU ${tc < 1e8 ? tc.toFixed(0) + 'ms' : 'n/a'}`;
     }
     if (!camRunning) return;
     setStatus('<span class="dot"></span>Camera <b>on</b> · show your hand ✋ (press ❔ Gestures for the list)');
@@ -381,6 +392,7 @@ function onCameraFrame() {
   if (video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
   const now = performance.now(), res = landmarker.detectForVideo(video, now), hands = (res.landmarks || []).map(analyse);
+  stat.dets++; stat.detMs += performance.now() - now; if (hands.length) stat.found++;
   let label = '';
   if (hands.length === 2) {
     const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
@@ -470,6 +482,13 @@ function frame(now) {
   bgMat.uniforms.uTime.value = time; bg.visible = S.bgstars;
   bloom.strength = 0.25 + S.glow / 100 * 1.4 + V.collapse * 0.6;
   composer.render();
+  stat.frames++;
+  if (now - stat.t0 > 1000) {
+    const sec = (now - stat.t0) / 1000, m = $('meter');
+    m.style.display = S.meterOn ? 'block' : 'none';
+    m.textContent = `draw ${Math.round(stat.frames / sec)} fps` + (camRunning ? `\nhand checks ${Math.round(stat.dets / sec)}/s · ${stat.dets ? (stat.detMs / stat.dets).toFixed(0) : '-'} ms each\nhand found ${stat.dets ? Math.round(stat.found / stat.dets * 100) : 0}%  [${trackMode}]\n${benchInfo}` : '');
+    stat.frames = stat.dets = stat.found = stat.detMs = 0; stat.t0 = now;
+  }
 }
 buildPanel(); build(); requestAnimationFrame(frame);
 </script>
