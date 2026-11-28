@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand Galaxy</title>
+<meta name="description" content="Shape a realistic galaxy with your hands: split it, transform it, collapse and explode it. The camera only turns on when you allow it, and the video never leaves your device. Made by Atharv Tripathi.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+<style>
+:root{--panel:rgba(14,16,32,.86);--text:#eef0ff;--muted:#9aa0c8;--accent:#8a7dff;--border:rgba(255,255,255,.12);--bad:#ff6b7a;--good:#5dffa8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--text);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;display:block;touch-action:none}
+.top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
+.top>*{pointer-events:auto}
+.title{font-weight:800;letter-spacing:.04em;padding:8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--border)}
+.title small{display:block;font-weight:400;color:var(--muted);font-size:11px;letter-spacing:0}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:9px 13px;backdrop-filter:blur(8px)}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0b0820;font-weight:700}
+button:disabled{opacity:.55;cursor:wait}
+#panel{position:fixed;right:12px;top:70px;bottom:12px;width:min(330px,calc(100vw - 24px));overflow:auto;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);z-index:6}
+#panel h3{margin:14px 0 6px;font-size:12px;letter-spacing:.12em;color:var(--muted)}
+#panel h3:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 10px;border-radius:99px;font-size:13px}
+.chip.on{background:var(--accent);color:#0b0820;border-color:var(--accent);font-weight:700}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.row label{flex:1}
+.row input[type=range]{width:140px;accent-color:var(--accent)}
+input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;cursor:pointer}
+.swatch{width:22px;height:22px;border-radius:50%;display:inline-block;border:2px solid rgba(255,255,255,.4);vertical-align:middle}
+#cam{position:fixed;left:12px;bottom:12px;width:min(360px,calc(100vw - 24px));padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);z-index:6}
+#cam p{margin:6px 0;color:var(--muted);font-size:13px}
+#status{font-size:13px;margin-top:8px}
+#status ol{margin:6px 0 0 18px;padding:0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px;box-shadow:0 0 8px var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+#preview{position:fixed;left:12px;top:70px;width:200px;border-radius:12px;border:1px solid var(--border);transform:scaleX(-1);z-index:4;display:none;background:#000}
+#gesture{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--border);font-size:15px;z-index:7;display:none;white-space:nowrap}
+.help{font-size:12px;color:var(--muted);line-height:1.7}
+.hidden{display:none!important}
+@media (max-width:640px){#panel{top:auto;height:48vh}#cam{bottom:auto;top:70px}#preview{width:110px;top:auto;bottom:calc(48vh + 24px)}#gesture{top:auto;bottom:16px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<video id="preview" playsinline muted></video>
+<div class="top">
+  <div class="title">✋ HAND GALAXY<small>prototype v2 · made by Atharv Tripathi</small></div>
+  <span class="sp"></span>
+  <button id="helpBtn">❔ Gestures</button>
+  <button id="panelBtn">🎨 Customise</button>
+</div>
+<div id="gesture"></div>
+
+<section id="cam">
+  <strong>Hand control</strong>
+  <p>Turn on your camera to shape the galaxy with your hands. <b>The camera only starts after you click the button and allow it.</b> The video stays on this device: nothing is uploaded or saved.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="primary" id="camOn">✋ Enable hand control</button>
+    <button id="camOff" class="hidden">■ Stop camera</button>
+    <button id="hideCam">Hide</button>
+  </div>
+  <div id="status">Camera is <b>off</b>. Drag = move the ball · pinch / scroll = size · shift-drag or two-finger twist = rotate · keys 1-6 = shapes · S = split · hold Space = charge · double-click = explode</div>
+</section>
+
+<aside id="panel" class="hidden">
+  <h3>SHAPE</h3><div class="chips" id="shapes"></div>
+  <h3>COLOURS</h3><div class="chips" id="palettes"></div>
+  <div class="row"><label>Your own colours</label><input type="color" id="c1" value="#ffd9a0"><input type="color" id="c2" value="#5a8dff"></div>
+  <h3>LOOK</h3>
+  <div class="row"><label>Stars</label><input type="range" id="count" min="20000" max="120000" step="5000" value="60000"></div>
+  <div class="row"><label>Star size</label><input type="range" id="psize" min="0.5" max="3" step="0.1" value="1.2"></div>
+  <div class="row"><label>Glow</label><input type="range" id="glow" min="0" max="100" value="55"></div>
+  <div class="row"><label>Twinkle</label><input type="checkbox" id="twinkle" checked></div>
+  <div class="row"><label>Background stars</label><input type="checkbox" id="bgstars" checked></div>
+  <div class="row"><label>Auto-spin</label><input type="checkbox" id="autospin"></div>
+  <h3>CAMERA</h3>
+  <div class="row"><label>Show camera preview</label><input type="checkbox" id="showPrev" checked></div>
+  <div style="margin-top:12px"><button id="reset">Reset to default</button></div>
+</aside>
+
+<aside id="help" class="hidden" style="position:fixed;right:12px;top:70px;width:min(330px,calc(100vw - 24px));padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);z-index:7">
+  <strong>Gestures</strong>
+  <div class="help" style="margin-top:6px">
+    🖐️ <b>Move your hand</b>: the ball follows · closer / farther = bigger / smaller<br>
+    ☝️ <b>1 finger</b>: one ball (merge)<br>
+    ✌️ <b>2 fingers</b>: split into 2 · 🤟 <b>3</b>: into 3 · 🖖 <b>4</b>: into 4<br>
+    🤘 <b>Rock sign</b> (index + pinky): galaxy<br>
+    🤙 <b>Thumb + pinky</b>: ringed planet<br>
+    👍 <b>Thumbs up</b>: heart<br>
+    ✊ <b>Fist</b>: collapses and charges up<br>
+    🖐️ <b>Spread all 5 fingers</b>: explodes<br>
+    🤏 <b>Pinch and drag</b>: rotate<br>
+    🙌 <b>Two hands</b> (phone propped up): one ball in each hand · 🫶 two-hand heart<br>
+    <b>No camera?</b> Drag = move · two-finger pinch = size · two-finger twist = rotate · double-tap = explode
+  </div>
+  <div style="margin-top:10px"><button id="closeHelp">Close</button></div>
+</aside>
+
+<script type="module">
+// Hand Galaxy v2: WebGL (three.js) points with bloom; tens of thousands of stars. No automatic spin: it only moves when
+// you move it. Camera + MediaPipe are only touched after the user clicks "Enable hand control"; clear diagnostics when
+// the camera is blocked by Chrome or by macOS. Gestures: follow, size, pinch-rotate, fist collapse, spread explode,
+// finger-count shapes, two-hand heart, two-hand split.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const $ = id => document.getElementById(id);
+
+// ---------------- settings
+const PALETTES = { realistic: null, nebula: ['#7a5cff', '#ff5ec8'], sunfire: ['#ffd36b', '#ff3a2a'], aurora: ['#2bffb0', '#2a7dff'], ice: ['#e6fbff', '#3a8dff'], rainbow: 'rainbow', custom: 'custom' };
+const SHAPES = { orb: '🔮 Energy ball', galaxy: '🌌 Galaxy', ring: '🪐 Ringed planet', heart: '💖 Heart', helix: '🧬 DNA helix', sphere: '✨ Star sphere' };
+const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 22000 : 50000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, showPrev: true };
+let S = { ...DEFAULTS };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v3') || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem('handgalaxy_v3', JSON.stringify(S)); } catch {} };
+
+// ---------------- three.js scene
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100); camera.position.set(0, 0, 4);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.8, 0.5, 0.06); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); bloom.resolution.set(w, h); }
+addEventListener('resize', resize); resize();
+const halfH = Math.tan(THREE.MathUtils.degToRad(25)) * 4;   // visible half-height at z = 0
+const toWorld = (nx, ny) => [(nx - 0.5) * 2 * halfH * camera.aspect, -(ny - 0.5) * 2 * halfH];
+
+const pointVS = `attribute vec3 color; attribute float size; attribute float phase; uniform float uSize; uniform float uTime; uniform float uTwinkle; uniform float uPR; varying vec3 vColor;
+void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); float tw = 1.0 - uTwinkle * 0.45 * (0.5 + 0.5 * sin(uTime * 2.2 + phase));
+  vColor = color * tw; gl_PointSize = size * uSize * uPR * (3.2 / -mv.z); gl_Position = projectionMatrix * mv; }`;
+const pointFS = `varying vec3 vColor; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; float a = smoothstep(0.5, 0.0, r); a = a * a; gl_FragColor = vec4(vColor * a, a); }`;
+const mkMat = () => new THREE.ShaderMaterial({ vertexShader: pointVS, fragmentShader: pointFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uSize: { value: 1 }, uTime: { value: 0 }, uTwinkle: { value: 1 }, uPR: { value: renderer.getPixelRatio() } } });
+
+// background stars (static, far away)
+const bgGeo = new THREE.BufferGeometry(); { const n = 3500, p = new Float32Array(n * 3), c = new Float32Array(n * 3), s = new Float32Array(n), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 40; p[i * 3 + 1] = (Math.random() - 0.5) * 24; p[i * 3 + 2] = -8 - Math.random() * 10; const b = 0.25 + Math.random() * 0.5; c[i * 3] = b; c[i * 3 + 1] = b; c[i * 3 + 2] = b * 1.15; s[i] = 0.6 + Math.random() * 1.6; ph[i] = Math.random() * 6.28; }
+  bgGeo.setAttribute('position', new THREE.BufferAttribute(p, 3)); bgGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); bgGeo.setAttribute('size', new THREE.BufferAttribute(s, 1)); bgGeo.setAttribute('phase', new THREE.BufferAttribute(ph, 1)); }
+const bgMat = mkMat(); const bg = new THREE.Points(bgGeo, bgMat); scene.add(bg);
+
+// ---------------- the shape-shifting star cloud
+const TAU = Math.PI * 2, gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
+let N = 0, cur, tgt, tval, grp, geo, mat, pts, sizeA, colA, offX, offY;
+function shapePoint(shape, i, n) {   // returns [x,y,z,t]; t in 0..1 drives colour (0 = core / warm, 1 = outer / cool)
+  if (shape === 'galaxy') {
+    const u = Math.random();
+    if (u < 0.18) { const r = Math.abs(gauss()) * 0.12; const th = Math.acos(Math.random() * 2 - 1), ph = Math.random() * TAU; return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th) * 0.6, r * Math.sin(th) * Math.sin(ph), r * 1.5]; }
+    if (u < 0.23) { const r = 0.2 + Math.random() * 1.1; const th = Math.acos(Math.random() * 2 - 1), ph = Math.random() * TAU; return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th) * 0.35, r * Math.sin(th) * Math.sin(ph), 0.95]; }
+    const arms = 2, arm = i % arms, r = 0.08 + Math.pow(Math.random(), 1.25) * 0.95;
+    const spread = gauss() * (0.06 + 0.18 * r), ang = arm * Math.PI + Math.log(r / 0.08) * 1.55 + spread / Math.max(0.15, r);
+    return [Math.cos(ang) * r + gauss() * 0.02, gauss() * 0.025 * (1.2 - r), Math.sin(ang) * r + gauss() * 0.02, Math.min(1, r * 1.05 + Math.abs(spread) * 0.6)];
+  }
+  if (shape === 'ring') {
+    if (Math.random() < 0.3) { const th = Math.acos(Math.random() * 2 - 1), ph = Math.random() * TAU, r = 0.36 * Math.cbrt(Math.random() * 0.15 + 0.85); return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph), 0.15 + 0.2 * Math.random()]; }
+    let r; do { r = 0.55 + Math.random() * 0.5; } while ((r > 0.78 && r < 0.81) || (r > 0.93 && r < 0.95));
+    const a = Math.random() * TAU; return [Math.cos(a) * r, gauss() * 0.006, Math.sin(a) * r, 0.45 + (r - 0.55) * 1.0];
+  }
+  if (shape === 'helix') {
+    const u = i / n, k = u * 5 * TAU, y = u * 2 - 1, rr = 0.34;
+    if (Math.random() < 0.22) { const s = Math.random() * 2 - 1, kk = Math.round(k / 0.5) * 0.5; return [Math.cos(kk) * rr * s, y, Math.sin(kk) * rr * s, 0.5]; }
+    const strand = i % 2, kk = k + strand * Math.PI; return [Math.cos(kk) * rr + gauss() * 0.012, y + gauss() * 0.01, Math.sin(kk) * rr + gauss() * 0.012, strand ? 0.85 : 0.2];
+  }
+  if (shape === 'sphere') { const th = Math.acos(Math.random() * 2 - 1), ph = Math.random() * TAU, inner = Math.random() < 0.25, r = inner ? Math.pow(Math.random(), 1.5) * 0.65 : 0.72 + gauss() * 0.015; return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph), inner ? r * 0.6 : 0.4 + 0.6 * (Math.cos(th) + 1) / 2]; }
+  if (shape === 'heart') {
+    const a = Math.random() * TAU, fill = Math.random() < 0.55 ? Math.sqrt(Math.random()) : 0.98 + gauss() * 0.01, s = 0.052 * fill;
+    const x = 16 * Math.pow(Math.sin(a), 3), y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+    return [x * s, y * s + 0.1, gauss() * 0.06 * fill, fill * 0.9];
+  }
+  const u = Math.random(), th = Math.acos(Math.random() * 2 - 1);
+  if (u < 0.45) { const r = Math.abs(gauss()) * 0.16, ph = Math.random() * TAU; return [r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph), Math.min(1, r * 2.5)]; }
+  const band = Math.floor(Math.random() * 7), lat = (band / 6 - 0.5) * 2.4 + gauss() * 0.06, ph = Math.random() * TAU + lat * 2.2, r = 0.42 + gauss() * 0.02;
+  return [r * Math.cos(lat) * Math.cos(ph), r * Math.sin(lat), r * Math.cos(lat) * Math.sin(ph), 0.55 + 0.45 * Math.random()];
+}
+function build() {
+  if (pts) { scene.remove(pts); geo.dispose(); }
+  N = S.count; cur = new Float32Array(N * 3); tgt = new Float32Array(N * 3); tval = new Float32Array(N); grp = new Uint8Array(N); offX = new Float32Array(N); offY = new Float32Array(N);
+  sizeA = new Float32Array(N); colA = new Float32Array(N * 3); const ph = new Float32Array(N), disp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { grp[i] = i % 12; ph[i] = Math.random() * TAU; sizeA[i] = 0.5 + Math.pow(Math.random(), 4) * 2.2; }
+  geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(disp, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.setAttribute('size', new THREE.BufferAttribute(sizeA, 1)); geo.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+  mat = mat || mkMat(); pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  setShape(S.shape, true); for (let i = 0; i < N * 3; i++) cur[i] = tgt[i] * 3.5;
+}
+function setShape(k, silent) {
+  S.shape = k; save(); buildPanel();
+  for (let i = 0; i < N; i++) { const [x, y, z, t] = shapePoint(k, i, N); tgt[i * 3] = x; tgt[i * 3 + 1] = y; tgt[i * 3 + 2] = z; tval[i] = Math.max(0, Math.min(1, t)); }
+  recolor(); if (!silent) flash(SHAPES[k]);
+}
+const hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+function recolor() {
+  const pal = PALETTES[S.palette];
+  for (let i = 0; i < N; i++) {
+    const t = tval[i]; let r, g, b;
+    if (pal === null) {   // realistic: warm white-gold core -> blue-white arms, with a few red / blue stars
+      const q = Math.random();
+      if (q < 0.04) { r = 1; g = 0.55; b = 0.45; } else if (q < 0.09) { r = 0.6; g = 0.75; b = 1; }
+      else { r = 1 - 0.45 * t; g = 0.86 - 0.12 * t; b = 0.62 + 0.38 * t; }
+    } else if (pal === 'rainbow') { const c = new THREE.Color().setHSL((t * 0.85 + i * 0.000003) % 1, 1, 0.6); r = c.r; g = c.g; b = c.b; }
+    else { const [a, z] = pal === 'custom' ? [hexRGB(S.c1), hexRGB(S.c2)] : [hexRGB(pal[0]), hexRGB(pal[1])]; r = a[0] + (z[0] - a[0]) * t; g = a[1] + (z[1] - a[1]) * t; b = a[2] + (z[2] - a[2]) * t; }
+    const k = 0.42 + 0.58 * (sizeA[i] / 2.7);   // bigger stars a little brighter
+    colA[i * 3] = r * k; colA[i * 3 + 1] = g * k; colA[i * 3 + 2] = b * k;
+  }
+  geo.attributes.color.needsUpdate = true;
+}
+
+// ---------------- panel
+function buildPanel() {
+  const sh = $('shapes'); sh.innerHTML = '';
+  Object.entries(SHAPES).forEach(([k, v]) => { const b = document.createElement('button'); b.className = 'chip' + (S.shape === k ? ' on' : ''); b.textContent = v; b.onclick = () => setShape(k); sh.appendChild(b); });
+  const pl = $('palettes'); pl.innerHTML = '';
+  Object.entries(PALETTES).forEach(([k, v]) => {
+    if (k === 'custom') return; const b = document.createElement('button'); b.className = 'chip' + (S.palette === k ? ' on' : '');
+    const sw = v === null ? 'linear-gradient(90deg,#ffe3b0,#7aa8ff)' : v === 'rainbow' ? 'conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)' : `linear-gradient(90deg,${v[0]},${v[1]})`;
+    b.innerHTML = `<span class="swatch" style="background:${sw}"></span> ${k[0].toUpperCase() + k.slice(1)}`;
+    b.onclick = () => { S.palette = k; save(); buildPanel(); recolor(); }; pl.appendChild(b);
+  });
+  for (const id of ['count', 'psize', 'glow']) $(id).value = S[id];
+  for (const id of ['twinkle', 'bgstars', 'autospin', 'showPrev']) $(id).checked = S[id];
+  $('c1').value = S.c1; $('c2').value = S.c2;
+}
+$('count').onchange = () => { S.count = +$('count').value; save(); build(); };
+for (const id of ['psize', 'glow']) $(id).oninput = () => { S[id] = +$(id).value; save(); };
+for (const id of ['twinkle', 'bgstars', 'autospin', 'showPrev']) $(id).onchange = () => { S[id] = $(id).checked; save(); updatePreview(); };
+for (const id of ['c1', 'c2']) $(id).oninput = () => { S[id] = $(id).value; S.palette = 'custom'; save(); buildPanel(); recolor(); };
+$('panelBtn').onclick = () => { $('help').classList.add('hidden'); $('panel').classList.toggle('hidden'); };
+$('helpBtn').onclick = () => { $('panel').classList.add('hidden'); $('help').classList.toggle('hidden'); };
+$('closeHelp').onclick = () => $('help').classList.add('hidden');
+$('reset').onclick = () => { S = { ...DEFAULTS }; save(); build(); };
+$('hideCam').onclick = () => $('cam').classList.add('hidden');
+let flashT = 0; function flash(t) { const g = $('gesture'); g.textContent = t; g.style.display = 'block'; flashT = performance.now() + 1100; }
+
+// ---------------- control state
+const C = { ax: 0.5, ay: 0.5, bx: 0.5, by: 0.5, size: 1, collapse: 0, explode: 0, split: 0, balls: 1, twoHands: 0 };     // targets
+const V = { ax: 0.5, ay: 0.5, bx: 0.5, by: 0.5, size: 1, collapse: 0, explode: 0, split: 0, spread: 0 };     // smoothed
+let rotX = 0.9, rotY = 0, velY = 0, velX = 0;
+
+// mouse / touch fallback (no camera needed): drag moves the ball, shift-drag rotates, pinch / scroll = size
+let drag = null; const tp = new Map(); let pinch0 = null;
+$('gl').addEventListener('pointerdown', e => { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, rot: e.shiftKey || e.button === 2 }; if (tp.size === 2) { const [a, b] = [...tp.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), size: C.size, ang: Math.atan2(b.y - a.y, b.x - a.x) }; } });
+addEventListener('pointermove', e => {
+  if (!tp.has(e.pointerId) || camRunning) return;
+  tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tp.size === 2 && pinch0) { const [a, b] = [...tp.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x); C.size = Math.min(2.4, Math.max(0.35, pinch0.size * d / pinch0.d)); velY += (ang - pinch0.ang) * 3; pinch0.ang = ang; return; }
+  if (drag.rot) { velY += (e.clientX - drag.x) * 0.006; velX += (e.clientY - drag.y) * 0.006; }
+  else { C.ax = C.bx = e.clientX / innerWidth; C.ay = C.by = e.clientY / innerHeight; }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endP = e => { tp.delete(e.pointerId); if (tp.size < 2) pinch0 = null; if (!tp.size) drag = null; };
+addEventListener('pointerup', endP); addEventListener('pointercancel', endP);
+$('gl').addEventListener('contextmenu', e => e.preventDefault());
+$('gl').addEventListener('wheel', e => { e.preventDefault(); C.size = Math.min(2.4, Math.max(0.35, C.size * (e.deltaY < 0 ? 1.08 : 0.93))); }, { passive: false });
+$('gl').addEventListener('dblclick', () => { V.explode = 1.3; });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const keys = Object.keys(SHAPES); if (e.key >= '1' && e.key <= '6') setShape(keys[+e.key - 1]);
+  if (e.code === 'Space') { C.collapse = 1; e.preventDefault(); }
+  if (e.key === 's' || e.key === 'S') { if (!camRunning) { C.balls = C.balls % 4 + 1; flash(C.balls === 1 ? '🔮 One ball' : '✂️ Split into ' + C.balls); } }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') C.collapse = 0; });
+
+// ---------------- camera (only after the click) with clear diagnostics
+let camRunning = false, stream = null, landmarker = null, raf = 0, lastVT = -1;
+const video = $('preview');
+const setStatus = h => { $('status').innerHTML = h; };
+function updatePreview() { video.style.display = camRunning && S.showPrev ? 'block' : 'none'; }
+const isMac = /Mac/.test(navigator.platform || navigator.userAgent);
+const FIX_BLOCKED = `<ol><li>Click the <b>camera / 🔒 icon</b> at the left of the address bar → <b>Camera → Allow</b>, then reload this page.</li>${isMac ? '<li>On a Mac also check <b>System Settings → Privacy &amp; Security → Camera</b> → turn on <b>Google Chrome</b> (then quit and reopen Chrome).</li>' : ''}</ol>`;
+$('camOn').onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) { setStatus('<span style="color:var(--bad)">This browser can\'t use a camera here.</span> The mouse controls still work.'); return; }
+  let state = 'unknown'; try { state = (await navigator.permissions.query({ name: 'camera' })).state; } catch {}
+  if (state === 'denied') { setStatus('<span style="color:var(--bad)"><b>The camera is blocked for this page</b>, so your browser won\'t ask again.</span> To allow it:' + FIX_BLOCKED); return; }
+  $('camOn').disabled = true; setStatus('Your browser should now ask: <b>"Allow camera?"</b> Look at the top of the window ↑');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  } catch (err) {
+    stream = null; $('camOn').disabled = false;
+    const n = err && err.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') setStatus('<span style="color:var(--bad)"><b>The camera wasn\'t allowed</b></span>, so it stays off (mouse controls still work). If you didn\'t see a question, the camera is blocked:' + FIX_BLOCKED);
+    else if (n === 'NotFoundError' || n === 'OverconstrainedError') setStatus('<span style="color:var(--bad)">No camera was found on this device.</span> The mouse controls still work.');
+    else if (n === 'NotReadableError') setStatus('<span style="color:var(--bad)">The camera is being used by another app</span> (FaceTime, Zoom, Meet...). Close it and try again.');
+    else setStatus('<span style="color:var(--bad)">Couldn\'t start the camera</span> (' + (n || err) + ').');
+    return;
+  }
+  video.srcObject = stream; await video.play(); camRunning = true; updatePreview();
+  $('camOn').classList.add('hidden'); $('camOff').classList.remove('hidden'); $('camOn').disabled = false;
+  setStatus('<span class="dot"></span>Camera <b>on</b> · loading hand tracking...');
+  try {
+    if (!landmarker) {
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/+esm');
+      const fs = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm');
+      landmarker = await vision.HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 2 });
+    }
+    if (!camRunning) return;
+    setStatus('<span class="dot"></span>Camera <b>on</b> · show your hand ✋ (press ❔ Gestures for the list)');
+    track();
+  } catch (e) { setStatus('<span class="dot"></span>Camera on, but hand tracking couldn\'t load (' + (e.message || e) + '). Check your internet.'); }
+};
+function stopCamera() {
+  camRunning = false; cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; updatePreview();
+  C.collapse = 0; C.explode = 0; C.split = 0;
+  $('camOff').classList.add('hidden'); $('camOn').classList.remove('hidden');
+  setStatus('Camera is <b>off</b> and released. Mouse controls are active.');
+}
+$('camOff').onclick = stopCamera; addEventListener('pagehide', stopCamera);
+
+// ---------------- gesture recognition
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+let hold = { what: '', since: 0 }, pinchPrev = null, lastLabel = '';
+function analyse(lm) {
+  const hand = dist(lm[0], lm[9]);
+  const palm = [0, 5, 9, 13, 17].reduce((s, i) => ({ x: s.x + lm[i].x / 5, y: s.y + lm[i].y / 5 }), { x: 0, y: 0 });
+  const ext = [[8, 6], [12, 10], [16, 14], [20, 18]].map(([t, p]) => dist(lm[t], lm[0]) > dist(lm[p], lm[0]) * 1.15);
+  const thumbOut = dist(lm[4], lm[5]) > hand * 0.6 && dist(lm[4], lm[9]) > hand * 0.7;
+  return { lm, hand, palm: { x: 1 - palm.x, y: palm.y }, ext, fingers: ext.filter(Boolean).length, thumbOut, pinch: dist(lm[4], lm[8]) < hand * 0.25, spread: dist(lm[8], lm[20]) / hand };
+}
+function holdFor(what, ms, now) { if (hold.what !== what) { hold = { what, since: now }; return false; } return now - hold.since > ms; }
+function sizeFrom(h) { return Math.min(2.4, Math.max(0.4, (h - 0.07) / 0.15 * 0.9 + 0.5)); }
+function track() {
+  if (!camRunning) return;
+  raf = requestAnimationFrame(track);
+  if (video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const now = performance.now(), res = landmarker.detectForVideo(video, now), hands = (res.landmarks || []).map(analyse);
+  let label = '';
+  C.collapse = 0; C.explode = 0;
+  if (hands.length === 2) {                         // one ball in each hand (or a two-hand heart)
+    const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
+    if (dist(a.lm[4], b.lm[4]) < hs * 0.6 && dist(a.lm[8], b.lm[8]) < hs * 0.6) {
+      C.twoHands = 0; C.ax = C.bx = (a.palm.x + b.palm.x) / 2; C.ay = C.by = (a.palm.y + b.palm.y) / 2; label = '🫶 Heart';
+      if (holdFor('heart2', 300, now) && S.shape !== 'heart') setShape('heart');
+    } else { C.twoHands = 1; C.ax = a.palm.x; C.ay = a.palm.y; C.bx = b.palm.x; C.by = b.palm.y; label = '🙌 One ball in each hand'; hold = { what: '', since: 0 }; }
+    C.size = sizeFrom(hs) * 0.75; pinchPrev = null;
+  } else if (hands.length === 1) {
+    const h = hands[0], [I, M, R, P] = h.ext; C.twoHands = 0; C.ax = C.bx = h.palm.x; C.ay = C.by = h.palm.y; C.size = sizeFrom(h.hand);
+    if (h.pinch && !M) { if (pinchPrev) { velY += (h.palm.x - pinchPrev.x) * 9; velX += (h.palm.y - pinchPrev.y) * 9; } pinchPrev = h.palm; label = '🤏 Rotate'; hold = { what: '', since: 0 }; }
+    else {
+      pinchPrev = null;
+      let act = null;
+      if (!I && !M && !R && !P) act = h.thumbOut ? 'heart' : 'fist';
+      else if (I && M && R && P) act = h.thumbOut && h.spread > 1.15 ? 'explode' : 'b4';
+      else if (I && !M && !R && P) act = 'galaxy';
+      else if (!I && !M && !R && P && h.thumbOut) act = 'ring';
+      else if (I && !M && !R && !P) act = 'b1';
+      else if (I && M && !R && !P) act = 'b2';
+      else if (I && M && R && !P) act = 'b3';
+      if (act === 'fist') { C.collapse = 1; label = '✊ Charging'; hold = { what: '', since: 0 }; }
+      else if (act === 'explode') { C.explode = 1; label = '🖐️ Explode'; hold = { what: '', since: 0 }; }
+      else if (act && act[0] === 'b') {
+        const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3', '🖖 Split in 4'][n];
+        if (holdFor(act, 300, now) && C.balls !== n) { C.balls = n; if (n === 1 && S.shape !== 'orb') setShape('orb', true); }
+      } else if (act) {
+        label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet', heart: '👍 Heart' }[act];
+        if (holdFor(act, 400, now) && S.shape !== act) setShape(act);
+      } else { label = '🖐️ Move'; hold = { what: '', since: 0 }; }
+    }
+  } else { pinchPrev = null; hold = { what: '', since: 0 }; C.twoHands = 0; }
+  const g = $('gesture'); if (now > flashT) { if (label) { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
+}
+
+// ---------------- animate
+const disp = () => geo.attributes.position.array;
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const time = now / 1000;
+  const k = 1 - Math.pow(0.002, dt);
+  for (const key of ['ax', 'ay', 'bx', 'by', 'size', 'collapse', 'split']) V[key] += (C[key] - V[key]) * k;
+  const balls = C.twoHands ? 2 : C.balls; V.spread += ((balls > 1 ? 1 : 0) - V.spread) * k;
+  V.explode += (C.explode - V.explode) * (1 - Math.pow(0.03, dt));
+  // rotation only from you (pinch / drag), with inertia that settles; optional auto-spin
+  rotY += velY * dt * 6; rotX += velX * dt * 6; velY *= Math.pow(0.04, dt); velX *= Math.pow(0.04, dt);
+  if (S.autospin) rotY += dt * 0.15;
+  rotX = Math.max(-1.5, Math.min(1.5, rotX));
+  const flatShape = S.shape === 'galaxy' || S.shape === 'ring';
+  const baseTilt = flatShape ? 0 : -0.9;            // upright shapes face the camera
+  const cX = Math.cos(rotX + baseTilt), sX = Math.sin(rotX + baseTilt), cY = Math.cos(rotY), sY = Math.sin(rotY);
+  const [axw, ayw] = toWorld(V.ax, V.ay), [bxw, byw] = toWorld(V.bx, V.by);
+  const centres = [];
+  if (C.twoHands) { centres.push([axw, ayw], [bxw, byw]); }
+  else { const R = 0.95 * V.size * (balls === 2 ? 1 : 1.15); for (let g = 0; g < balls; g++) { const a = -Math.PI / 2 + g / balls * TAU + (balls === 2 ? Math.PI / 2 : 0); centres.push([axw + Math.cos(a) * R * (balls > 1 ? 1 : 0), ayw + Math.sin(a) * R * (balls > 1 ? 1 : 0)]); } }
+  { const hw = halfH * camera.aspect, rr = 0.55 * V.size / (1 + 0.42 * (balls - 1));      // keep every ball on screen
+    for (const c of centres) { c[0] = Math.max(-hw + rr, Math.min(hw - rr, c[0])); c[1] = Math.max(-halfH + rr, Math.min(halfH - rr, c[1])); } }
+  const scale = 1.25 * V.size / (1 + 0.42 * (balls - 1) * (C.twoHands ? 0 : 1)), shrink = 1 - V.collapse * 0.9, m = 1 - Math.pow(0.03, dt), d = disp(), mo = 1 - Math.pow(0.004, dt);
+  for (let i = 0; i < N; i++) {
+    const j = i * 3, gr = 1 + V.explode * (0.6 + 1.2 * ((i * 0.618034) % 1));
+    const tx = tgt[j] * shrink * gr, ty = tgt[j + 1] * shrink * gr, tz = tgt[j + 2] * shrink * gr;
+    cur[j] += (tx - cur[j]) * m; cur[j + 1] += (ty - cur[j + 1]) * m; cur[j + 2] += (tz - cur[j + 2]) * m;
+    // rotate: yaw then pitch
+    let x = cur[j] * cY - cur[j + 2] * sY, z = cur[j] * sY + cur[j + 2] * cY, y = cur[j + 1];
+    const y2 = y * cX - z * sX, z2 = y * sX + z * cX;
+    const c = centres[grp[i] % centres.length];
+    offX[i] += (c[0] - offX[i]) * mo; offY[i] += (c[1] - offY[i]) * mo;
+    d[j] = offX[i] + x * scale; d[j + 1] = offY[i] + y2 * scale; d[j + 2] = z2 * scale;
+  }
+  geo.attributes.position.needsUpdate = true;
+  mat.uniforms.uTime.value = time; mat.uniforms.uSize.value = S.psize * (1 + V.collapse * 0.5); mat.uniforms.uTwinkle.value = S.twinkle ? 1 : 0;
+  bgMat.uniforms.uTime.value = time; bg.visible = S.bgstars;
+  bloom.strength = 0.25 + S.glow / 100 * 1.4 + V.collapse * 0.6;
+  composer.render();
+}
+buildPanel(); build(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
