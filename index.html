@@ -40,18 +40,18 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
 #status ol{margin:6px 0 0 18px;padding:0}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px;box-shadow:0 0 8px var(--bad);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.35}}
-#radar{position:fixed;left:12px;top:72px;width:110px;height:110px;border-radius:14px;border:1px solid var(--border);background:rgba(10,12,28,.6);z-index:4;display:none}
+
 #gesture{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--border);font-size:15px;z-index:7;display:none;white-space:nowrap}
 .help{font-size:12px;color:var(--muted);line-height:1.7}
 .hidden{display:none!important}
 @media (max-width:700px) and (orientation:portrait){#panel,#help{top:auto!important;bottom:0!important;right:0!important;left:0;width:100%!important;height:52dvh;border-radius:18px 18px 0 0}#cam{left:8px;right:8px;width:auto;bottom:8px;padding:10px}#cam p{display:none}#gesture{top:auto;bottom:120px}.title small{display:none}button{padding:8px 10px}}
-@media (max-height:520px) and (orientation:landscape){.top{top:6px}.title small{display:none}#panel,#help{top:52px!important;bottom:6px!important;width:min(300px,45vw)!important}#cam{width:min(300px,42vw);bottom:6px;left:6px;padding:10px}#cam p{display:none}#radar{top:52px;width:80px;height:80px}#gesture{top:6px}button{padding:6px 10px}}
+@media (max-height:520px) and (orientation:landscape){.top{top:6px}.title small{display:none}#panel,#help{top:52px!important;bottom:6px!important;width:min(300px,45vw)!important}#cam{width:min(300px,42vw);bottom:6px;left:6px;padding:10px}#cam p{display:none}#gesture{top:6px}button{padding:6px 10px}}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <video id="preview" playsinline muted style="display:none"></video>
-<canvas id="radar" width="150" height="150" title="What the camera sees of your hand (no picture of you)"></canvas>
+
 <div class="top">
   <div class="title">✋ HAND GALAXY<small>prototype v2 · made by Atharv Tripathi</small></div>
   <span class="sp"></span>
@@ -62,7 +62,7 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
 
 <section id="cam">
   <strong>Hand control</strong>
-  <p>Turn on your camera to control the ball with your hand. <b>The camera only starts after you tap the button and allow it.</b> Your video is <b>never shown</b>, uploaded or saved: only the position of your hand is used, on this device.</p>
+  <p>Turn on your camera to control the ball with your hand. <b>The camera only starts after you tap the button and allow it.</b> Nothing of you is ever shown, uploaded or saved: only your hand's position is used, on this device.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="primary" id="camOn">✋ Enable hand control</button>
     <button id="camOff" class="hidden">■ Stop camera</button>
@@ -83,17 +83,17 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
   <div class="row"><label>Background stars</label><input type="checkbox" id="bgstars" checked></div>
   <div class="row"><label>Auto-spin</label><input type="checkbox" id="autospin"></div>
   <h3>CAMERA</h3>
-  <div class="row"><label>Show hand outline (no video)</label><input type="checkbox" id="showPrev" checked></div>
   <div style="margin-top:12px"><button id="reset">Reset to default</button></div>
 </aside>
 
 <aside id="help" class="hidden" style="position:fixed;right:12px;top:70px;width:min(330px,calc(100vw - 24px));padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);z-index:7">
   <strong>Gestures</strong>
   <div class="help" style="margin-top:6px">
-    ✋ <b>Open hand</b>: nothing happens, so you can rest and decide<br>
-    🤏 <b>Pinch = grab</b>: move it · pull closer / push away to resize · twist to rotate · let go and it stays<br>
+    ✋ <b>Open hand</b>: the shape follows your hand · keep still and it stays still<br>
+    ↔️ <b>Hand closer / farther</b>: bigger / smaller<br>
+    🤏 <b>Pinch and twist</b>: rotate<br>
     ☝️ <b>1 finger</b> (hold): one ball<br>
-    ✌️ <b>2 fingers</b> (hold): split in 2 · 🤟 <b>3</b>: in 3 · 🖖 <b>4</b>: in 4<br>
+    ✌️ <b>2 fingers</b> (hold): split in 2 · 🤟 <b>3</b>: split in 3<br>
     🤘 <b>Rock sign</b> (hold): galaxy · 🤙 <b>thumb + pinky</b>: ringed planet · 👍 <b>thumbs up</b>: heart<br>
     ✊ <b>Fist</b>: charges up · then 🖐️ <b>open your hand</b>: burst!<br>
     🙌 <b>Two hands</b> (phone propped up): one ball in each hand · 🫶 two-hand heart<br>
@@ -118,14 +118,14 @@ const $ = id => document.getElementById(id);
 const PALETTES = { realistic: null, nebula: ['#7a5cff', '#ff5ec8'], sunfire: ['#ffd36b', '#ff3a2a'], aurora: ['#2bffb0', '#2a7dff'], ice: ['#e6fbff', '#3a8dff'], rainbow: 'rainbow', custom: 'custom' };
 const SHAPES = { orb: '🔮 Energy ball', galaxy: '🌌 Galaxy', ring: '🪐 Ringed planet', heart: '💖 Heart', helix: '🧬 DNA helix', sphere: '✨ Star sphere' };
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 30000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, showPrev: true };
+const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 20000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v3') || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem('handgalaxy_v3', JSON.stringify(S)); } catch {} };
 
 // ---------------- three.js scene
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(MOBILE ? 1.5 : 2, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(MOBILE ? 1.25 : 2, devicePixelRatio || 1));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100); camera.position.set(0, 0, 4);
 const composer = new EffectComposer(renderer);
@@ -256,12 +256,12 @@ function buildPanel() {
     b.onclick = () => { S.palette = k; save(); buildPanel(); recolor(); }; pl.appendChild(b);
   });
   for (const id of ['count', 'psize', 'glow']) $(id).value = S[id];
-  for (const id of ['twinkle', 'bgstars', 'autospin', 'showPrev']) $(id).checked = S[id];
+  for (const id of ['twinkle', 'bgstars', 'autospin']) $(id).checked = S[id];
   $('c1').value = S.c1; $('c2').value = S.c2;
 }
 $('count').onchange = () => { S.count = +$('count').value; save(); build(); };
 for (const id of ['psize', 'glow']) $(id).oninput = () => { S[id] = +$(id).value; save(); };
-for (const id of ['twinkle', 'bgstars', 'autospin', 'showPrev']) $(id).onchange = () => { S[id] = $(id).checked; save(); updatePreview(); };
+for (const id of ['twinkle', 'bgstars', 'autospin']) $(id).onchange = () => { S[id] = $(id).checked; save(); updatePreview(); };
 for (const id of ['c1', 'c2']) $(id).oninput = () => { S[id] = $(id).value; S.palette = 'custom'; save(); buildPanel(); recolor(); };
 $('panelBtn').onclick = () => { $('help').classList.add('hidden'); $('panel').classList.toggle('hidden'); };
 $('helpBtn').onclick = () => { $('panel').classList.add('hidden'); $('help').classList.toggle('hidden'); };
@@ -303,14 +303,7 @@ addEventListener('keyup', e => { if (e.code === 'Space') C.collapse = 0; });
 let camRunning = false, stream = null, landmarker = null, raf = 0, lastVT = -1;
 const video = $('preview');
 const setStatus = h => { $('status').innerHTML = h; };
-function updatePreview() { $('radar').style.display = camRunning && S.showPrev ? 'block' : 'none'; }
-const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function drawRadar(hands) {
-  const r = $('radar'), x = r.getContext('2d'); x.clearRect(0, 0, 150, 150);
-  hands.forEach((h, n) => { x.strokeStyle = n ? '#ff8ad8' : '#8ad4ff'; x.lineWidth = 3; x.lineCap = 'round';
-    for (const [a, b] of BONES) { x.beginPath(); x.moveTo((1 - h.lm[a].x) * 150, h.lm[a].y * 150); x.lineTo((1 - h.lm[b].x) * 150, h.lm[b].y * 150); x.stroke(); } });
-  if (!hands.length) { x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '13px Inter'; x.textAlign = 'center'; x.fillText('show your hand', 75, 80); }
-}
+function updatePreview() {}
 const isMac = /Mac/.test(navigator.platform || navigator.userAgent);
 const FIX_BLOCKED = `<ol><li>Click the <b>camera / 🔒 icon</b> at the left of the address bar → <b>Camera → Allow</b>, then reload this page.</li>${isMac ? '<li>On a Mac also check <b>System Settings → Privacy &amp; Security → Camera</b> → turn on <b>Google Chrome</b> (then quit and reopen Chrome).</li>' : ''}</ol>`;
 $('camOn').onclick = async () => {
@@ -340,11 +333,11 @@ $('camOn').onclick = async () => {
     }
     if (!camRunning) return;
     setStatus('<span class="dot"></span>Camera <b>on</b> · show your hand ✋ (press ❔ Gestures for the list)');
-    track();
+    onCameraFrame();
   } catch (e) { setStatus('<span class="dot"></span>Camera on, but hand tracking couldn\'t load (' + (e.message || e) + '). Check your internet.'); }
 };
 function stopCamera() {
-  camRunning = false; cancelAnimationFrame(raf);
+  camRunning = false; cancelAnimationFrame(raf); stable = { act: null, n: 0 };
   if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; updatePreview();
   C.collapse = 0; C.explode = 0; C.split = 0;
   $('camOff').classList.add('hidden'); $('camOn').classList.remove('hidden');
@@ -363,60 +356,72 @@ function analyse(lm) {
   return { lm, hand, palm: { x: 1 - palm.x, y: palm.y }, ext, fingers: ext.filter(Boolean).length, thumbOut, pinch: dist(lm[4], lm[8]) < hand * 0.25, spread: dist(lm[8], lm[20]) / hand };
 }
 function holdFor(what, ms, now) { if (hold.what !== what) { hold = { what, since: now }; return false; } return now - hold.since > ms; }
-let grab = null, charged = 0, coolUntil = 0;
+// One-Euro filter: smooths jitter when the hand is still, follows instantly when it moves fast
+function OneEuro(minCut = 1.2, beta = 0.04) { let x = null, dx = 0, t0 = 0; const a = (c, dt) => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+  return (v, t) => { if (x === null) { x = v; t0 = t; return v; } const dt = Math.max(1e-3, (t - t0) / 1000); t0 = t;
+    const d = (v - x) / dt; dx += a(1, dt) * (d - dx); const c = minCut + beta * Math.abs(dx); x += a(c, dt) * (v - x); return x; }; }
+const F = { ax: OneEuro(), ay: OneEuro(), bx: OneEuro(), by: OneEuro(), size: OneEuro(0.6, 0.02) };
+let charged = 0, coolUntil = 0, stable = { act: null, n: 0 }, lastPinch = null;
 const roll = h => Math.atan2(h.lm[9].x - h.lm[0].x, -(h.lm[9].y - h.lm[0].y));
-function track() {
+function classify(h) {
+  const [I, M, R, P] = h.ext;
+  if (h.pinch && !M && !R) return 'pinch';
+  if (!I && !M && !R && !P) return h.thumbOut ? 'heart' : 'fist';
+  if (I && M && R && P) return 'open';
+  if (I && !M && !R && P) return 'galaxy';
+  if (!I && !M && !R && P && h.thumbOut) return 'ring';
+  if (I && !M && !R && !P) return 'b1';
+  if (I && M && !R && !P) return 'b2';
+  if (I && M && R && !P) return 'b3';
+  return 'open';
+}
+function onCameraFrame() {
   if (!camRunning) return;
-  raf = requestAnimationFrame(track);
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onCameraFrame); else raf = requestAnimationFrame(onCameraFrame);
   if (video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
   const now = performance.now(), res = landmarker.detectForVideo(video, now), hands = (res.landmarks || []).map(analyse);
-  if (S.showPrev) drawRadar(hands);
   let label = '';
-  C.collapse = 0;
   if (hands.length === 2) {
     const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
     if (dist(a.lm[4], b.lm[4]) < hs * 0.6 && dist(a.lm[8], b.lm[8]) < hs * 0.6) {
       label = '🫶 Heart'; if (holdFor('heart2', 350, now) && S.shape !== 'heart' && now > coolUntil) { setShape('heart'); coolUntil = now + 900; }
-    } else { C.twoHands = 1; C.ax = a.palm.x; C.ay = a.palm.y; C.bx = b.palm.x; C.by = b.palm.y; label = '🙌 One ball in each hand'; hold = { what: '', since: 0 }; }
-    grab = null;
-  } else if (hands.length === 1) {
-    const h = hands[0], [I, M, R, P] = h.ext;
-    if (C.twoHands) { C.twoHands = 0; C.ax = C.bx = (C.ax + C.bx) / 2; C.ay = C.by = (C.ay + C.by) / 2; }
-    if (h.pinch && !M) {
-      if (!grab) grab = { px: h.palm.x, py: h.palm.y, ax: C.ax, ay: C.ay, hand: h.hand, size: C.size, roll: roll(h) };
-      C.ax = C.bx = grab.ax + (h.palm.x - grab.px) * 1.3; C.ay = C.by = grab.ay + (h.palm.y - grab.py) * 1.3;
-      C.size = Math.min(2.4, Math.max(0.35, grab.size * Math.pow(h.hand / grab.hand, 1.4)));
-      const rr = roll(h); velY += (rr - grab.roll) * 2.5; grab.roll = rr;
-      label = '🤏 Holding: move · pull to resize · twist to rotate'; hold = { what: '', since: 0 };
     } else {
-      if (grab) { grab = null; label = '✋ Let go'; }
-      let act = null;
-      if (!I && !M && !R && !P) act = h.thumbOut ? 'heart' : 'fist';
-      else if (I && M && R && P) act = 'open';
-      else if (I && !M && !R && P) act = 'galaxy';
-      else if (!I && !M && !R && P && h.thumbOut) act = 'ring';
-      else if (I && !M && !R && !P) act = 'b1';
-      else if (I && M && !R && !P) act = 'b2';
-      else if (I && M && R && !P) act = 'b3';
-      if (act === 'fist') { C.collapse = 1; charged = Math.min(1, charged + 0.05); label = charged >= 1 ? '✊ Charged! open your hand to burst' : '✊ Charging...'; hold = { what: '', since: 0 }; }
-      else if (act === 'open') {
-        if (charged >= 0.6) { C.explode = 1.3; V.explode = 1.3; flash('💥 Burst!'); }
-        else if (!label) label = '✋ Ready (pinch to grab)';
-        charged = 0; hold = { what: '', since: 0 };
-      } else if (act && now > coolUntil) {
+      C.twoHands = 1; C.ax = F.ax(a.palm.x, now); C.ay = F.ay(a.palm.y, now); C.bx = F.bx(b.palm.x, now); C.by = F.by(b.palm.y, now);
+      label = '🙌 One in each hand'; hold = { what: '', since: 0 };
+    }
+    stable = { act: null, n: 0 }; C.collapse = 0;
+  } else if (hands.length === 1) {
+    const h = hands[0];
+    // the shape follows the hand directly (smoothed); still hand = still shape
+    const nx = F.ax(h.palm.x, now), ny = F.ay(h.palm.y, now);
+    if (C.twoHands) { C.twoHands = 0; }
+    C.ax = C.bx = nx; C.ay = C.by = ny;
+    const sz = F.size(Math.min(2.4, Math.max(0.45, (h.hand - 0.07) / 0.15 * 0.9 + 0.5)), now);
+    if (Math.abs(sz - C.size) > 0.06) C.size = sz;                 // ignore tiny size wobble
+    // a gesture only counts once it has been seen steadily for 3 camera frames
+    const raw = classify(h);
+    stable = stable.act === raw ? { act: raw, n: stable.n + 1 } : { act: raw, n: 1 };
+    const act = stable.n >= 3 ? stable.act : null;
+    if (act !== 'pinch') lastPinch = null;
+    if (act === 'fist') { C.collapse = 1; charged = Math.min(1, charged + 0.06); label = charged >= 1 ? '✊ Charged! open your hand to burst' : '✊ Charging...'; hold = { what: '', since: 0 }; }
+    else {
+      if (act) C.collapse = 0;
+      if (act === 'pinch') { const r = roll(h); if (lastPinch !== null) velY += (r - lastPinch) * 3; lastPinch = r; label = '🤏 Twist to rotate'; hold = { what: '', since: 0 }; }
+      else if (act === 'open') { if (charged >= 0.6) { C.explode = 1.3; V.explode = 1.3; flash('💥 Burst!'); } charged = 0; hold = { what: '', since: 0 }; label = '✋'; }
+      else if (act && now > coolUntil) {
         charged = 0;
         if (act[0] === 'b') {
-          const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3', '🖖 Split in 4'][n] + ' (hold)';
+          const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3'][n] + ' (hold)';
           if (holdFor(act, 450, now) && C.balls !== n) { C.balls = n; if (n === 1 && S.shape !== 'orb') setShape('orb', true); flash(label.replace(' (hold)', '')); coolUntil = now + 900; }
-        } else {
+        } else if (act === 'galaxy' || act === 'ring' || act === 'heart') {
           label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet', heart: '👍 Heart' }[act] + ' (hold)';
           if (holdFor(act, 500, now) && S.shape !== act) { setShape(act); coolUntil = now + 900; }
         }
-      } else if (!act) { charged = 0; hold = { what: '', since: 0 }; if (!label) label = '✋ Ready (pinch to grab)'; }
+      }
     }
-  } else { grab = null; charged = 0; hold = { what: '', since: 0 }; C.twoHands = 0; }
-  const g = $('gesture'); if (now > flashT) { if (label) { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
+  } else { charged = 0; hold = { what: '', since: 0 }; stable = { act: null, n: 0 }; C.collapse = 0; if (C.twoHands) C.twoHands = 0; }
+  const g = $('gesture'); if (now > flashT) { if (label && label !== '✋') { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
 }
 
 // ---------------- animate (cheap: the graphics chip moves the stars)
@@ -426,7 +431,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; const time = now / 1000;
   const k = 1 - Math.pow(0.00002, dt);
-  for (const key of ['ax', 'ay', 'bx', 'by', 'size', 'collapse']) V[key] += (C[key] - V[key]) * k;
+  const kp = 1 - Math.pow(1e-7, dt);
+  for (const key of ['ax', 'ay', 'bx', 'by']) V[key] += (C[key] - V[key]) * kp;
+  for (const key of ['size', 'collapse']) V[key] += (C[key] - V[key]) * k;
   V.explode += (C.explode - V.explode) * (1 - Math.pow(0.03, dt)); C.explode *= Math.pow(0.02, dt);
   rotY += velY * dt * 6; rotX += velX * dt * 6; velY *= Math.pow(0.04, dt); velX *= Math.pow(0.04, dt);
   if (S.autospin) rotY += dt * 0.15;
@@ -452,7 +459,7 @@ function frame(now) {
   }
   // when the number of balls changes, stars glide from their old ball to their new one
   if (balls !== ballsNow) { for (let g = 0; g < 4; g++) { cenOld[g][0] = cenNow[g][0]; cenOld[g][1] = cenNow[g][1]; } mat.uniforms.uBallsOld.value = ballsNow; ballsNow = balls; ballMix = 0; for (let g = 0; g < balls; g++) { cenNow[g][0] = centres[g][0]; cenNow[g][1] = centres[g][1]; } }
-  for (let g = 0; g < balls; g++) { cenNow[g][0] += (centres[g][0] - cenNow[g][0]) * k; cenNow[g][1] += (centres[g][1] - cenNow[g][1]) * k; }
+  for (let g = 0; g < balls; g++) { cenNow[g][0] += (centres[g][0] - cenNow[g][0]) * kp; cenNow[g][1] += (centres[g][1] - cenNow[g][1]) * kp; }
   ballMix = Math.min(1, ballMix + dt / 0.45); scaleS += (scale - scaleS) * (1 - Math.pow(0.0005, dt));
   morph = Math.min(1, morph + dt / 0.7);
   const u = mat.uniforms;
