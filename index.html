@@ -83,7 +83,7 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
   <div class="row"><label>Twinkle</label><input type="checkbox" id="twinkle" checked></div>
   <div class="row"><label>Background stars</label><input type="checkbox" id="bgstars" checked></div>
   <div class="row"><label>Auto-spin</label><input type="checkbox" id="autospin"></div>
-  <div class="row"><label>Two-hand gestures (slower)</label><input type="checkbox" id="twohands"></div>
+  <div class="row"><label>Two hands (turn off if a phone is slow)</label><input type="checkbox" id="twohands"></div>
   <div class="row"><label>Speed meter</label><input type="checkbox" id="meterOn" checked></div>
   <h3>CAMERA</h3>
   <div style="margin-top:12px"><button id="reset">Reset to default</button></div>
@@ -99,7 +99,8 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
     ✌️ <b>2 fingers</b> (hold): split in 2 · 🤟 <b>3</b>: split in 3<br>
     🤘 <b>Rock sign</b> (hold): galaxy · 🤙 <b>thumb + pinky</b>: ringed planet<br>
     ✊ <b>Fist</b>: charges up · then 🖐️ <b>open your hand</b>: burst!<br>
-    🙌 <b>Two hands</b> (turn on in Customise): one ball in each hand<br>
+    🙌 <b>Two hands</b>: one shape in each hand. Each hand moves, resizes, charges / bursts and changes its own shape<br>
+    🤝 <b>Touch your hands together</b>: the two shapes join into one<br>
     <b>No camera?</b> Drag = move · pinch = size · two-finger twist = rotate · double-tap = burst
   </div>
   <div style="margin-top:10px"><button id="closeHelp">Close</button></div>
@@ -121,10 +122,10 @@ const $ = id => document.getElementById(id);
 const PALETTES = { realistic: null, nebula: ['#7a5cff', '#ff5ec8'], sunfire: ['#ffd36b', '#ff3a2a'], aurora: ['#2bffb0', '#2a7dff'], ice: ['#e6fbff', '#3a8dff'], rainbow: 'rainbow', custom: 'custom' };
 const SHAPES = { orb: '🔮 Energy ball', galaxy: '🌌 Galaxy', ring: '🪐 Ringed planet', heart: '💖 Heart', helix: '🧬 DNA helix', sphere: '✨ Star sphere' };
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 20000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, twohands: false, meterOn: true };
+const DEFAULTS = { shape: 'orb', palette: 'realistic', c1: '#ffd9a0', c2: '#5a8dff', count: MOBILE ? 20000 : 60000, psize: 1.2, glow: 55, twinkle: true, bgstars: true, autospin: false, twohands: true, meterOn: true };
 let S = { ...DEFAULTS };
-try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v3') || '{}') }; } catch {}
-const save = () => { try { localStorage.setItem('handgalaxy_v3', JSON.stringify(S)); } catch {} };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('handgalaxy_v4') || '{}') }; } catch {}
+const save = () => { try { localStorage.setItem('handgalaxy_v4', JSON.stringify(S)); } catch {} };
 
 // ---------------- three.js scene
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
@@ -159,15 +160,15 @@ const TAU = Math.PI * 2, gauss = () => { let u = 0, v = 0; while (!u) u = Math.r
 let N = 0, posA, posB, tval, geo, mat, pts, sizeA, colA, morph = 1;
 const galaxyVS = `attribute vec3 posA; attribute vec3 posB; attribute vec3 color; attribute float size; attribute float phase; attribute float grp;
 uniform float uMorph, uShrink, uExplode, uYaw, uPitch, uScale, uBalls, uBallsOld, uBallMix, uSize, uTime, uTwinkle, uPR;
-uniform vec2 uCen[4]; uniform vec2 uCenOld[4]; varying vec3 vColor;
+uniform vec2 uCen[4]; uniform vec2 uCenOld[4]; uniform float uShrinkG[4]; uniform float uExplodeG[4]; uniform float uScaleG[4]; varying vec3 vColor;
 void main(){
+  int g = int(mod(grp, uBalls)), go = int(mod(grp, uBallsOld));
   vec3 p = mix(posA, posB, uMorph);
-  p *= uShrink * (1.0 + uExplode * (0.6 + 1.2 * fract(phase * 0.6180339)));
+  p *= uShrinkG[g] * (1.0 + uExplodeG[g] * (0.6 + 1.2 * fract(phase * 0.6180339)));
   float cy = cos(uYaw), sy = sin(uYaw); vec3 q = vec3(p.x * cy - p.z * sy, p.y, p.x * sy + p.z * cy);
   float cx = cos(uPitch), sx = sin(uPitch); vec3 r = vec3(q.x, q.y * cx - q.z * sx, q.y * sx + q.z * cx);
-  int g = int(mod(grp, uBalls)), go = int(mod(grp, uBallsOld));
   vec2 c = mix(uCenOld[go], uCen[g], uBallMix);
-  vec4 mv = modelViewMatrix * vec4(c + r.xy * uScale, r.z * uScale, 1.0);
+  vec4 mv = modelViewMatrix * vec4(c + r.xy * uScaleG[g], r.z * uScaleG[g], 1.0);
   float tw = 1.0 - uTwinkle * 0.45 * (0.5 + 0.5 * sin(uTime * 2.2 + phase));
   vColor = color * tw; gl_PointSize = size * uSize * uPR * (3.2 / -mv.z); gl_Position = projectionMatrix * mv;
 }`;
@@ -213,7 +214,7 @@ function build() {
   geo.setAttribute('phase', new THREE.BufferAttribute(ph, 1)); geo.setAttribute('grp', new THREE.BufferAttribute(grp, 1));
   mat = mat || new THREE.ShaderMaterial({ vertexShader: galaxyVS, fragmentShader: pointFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uMorph: { value: 0 }, uShrink: { value: 1 }, uExplode: { value: 0 }, uYaw: { value: 0 }, uPitch: { value: 0 }, uScale: { value: 1 }, uBalls: { value: 1 }, uBallsOld: { value: 1 }, uBallMix: { value: 1 },
-      uCen: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, uCenOld: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) },
+      uCen: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, uCenOld: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) }, uShrinkG: { value: [1, 1, 1, 1] }, uExplodeG: { value: [0, 0, 0, 0] }, uScaleG: { value: [1, 1, 1, 1] },
       uSize: { value: 1 }, uTime: { value: 0 }, uTwinkle: { value: 1 }, uPR: { value: renderer.getPixelRatio() } } });
   pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
   setShape(S.shape, true);
@@ -228,6 +229,12 @@ function setShape(k, silent) {
     morph = 0; geo.attributes.posA.needsUpdate = true; geo.attributes.posB.needsUpdate = true;
   }
   recolor(); if (!silent) flash(SHAPES[k]);
+}
+function setShapeGroup(gi, k) {
+  const e = morphEase(morph);
+  for (let i = 0; i < N * 3; i++) posA[i] += (posB[i] - posA[i]) * e;
+  for (let i = 0; i < N; i++) { if ((i % 12) % 2 !== gi) continue; const [x, y, z, t] = shapePoint(k, i, N); posB[i * 3] = x; posB[i * 3 + 1] = y; posB[i * 3 + 2] = z; tval[i] = Math.max(0, Math.min(1, t)); }
+  morph = 0; geo.attributes.posA.needsUpdate = true; geo.attributes.posB.needsUpdate = true; recolor();
 }
 const morphEase = m => m <= 0 ? 0 : m >= 1 ? 1 : 1 - Math.pow(1 - m, 3);
 const hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
@@ -349,6 +356,7 @@ $('camOn').onclick = async () => {
 };
 function stopCamera() {
   camRunning = false; cancelAnimationFrame(raf); stable = { act: null, n: 0 };
+  if (pairMode) { pairMode = false; C.ax = C.bx = (G[0].x + G[1].x) / 2; C.ay = C.by = (G[0].y + G[1].y) / 2; C.balls = 1; setShape(G[0].shape, true); }
   if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; updatePreview();
   C.collapse = 0; C.explode = 0; C.split = 0;
   $('camOff').classList.add('hidden'); $('camOn').classList.remove('hidden');
@@ -364,7 +372,8 @@ function analyse(lm) {
   const palm = [0, 5, 9, 13, 17].reduce((s, i) => ({ x: s.x + lm[i].x / 5, y: s.y + lm[i].y / 5 }), { x: 0, y: 0 });
   const ext = [[8, 6], [12, 10], [16, 14], [20, 18]].map(([t, p]) => dist(lm[t], lm[0]) > dist(lm[p], lm[0]) * 1.15);
   const thumbOut = dist(lm[4], lm[5]) > hand * 0.6 && dist(lm[4], lm[9]) > hand * 0.7;
-  return { lm, hand, palm: { x: 1 - palm.x, y: palm.y }, ext, fingers: ext.filter(Boolean).length, thumbOut, pinch: dist(lm[4], lm[8]) < hand * 0.25, spread: dist(lm[8], lm[20]) / hand };
+  return { lm, hand, palm: { x: 1 - palm.x, y: palm.y }, ext, fingers: ext.filter(Boolean).length, thumbOut, pinch: dist(lm[4], lm[8]) < hand * 0.25 && dist(lm[8], lm[0]) > dist(lm[5], lm[0]) * 1.05,   // index not curled into the palm (that's a fist)
+    spread: dist(lm[8], lm[20]) / hand };
 }
 function holdFor(what, ms, now) { if (hold.what !== what) { hold = { what, since: now }; return false; } return now - hold.since > ms; }
 // One-Euro filter: smooths jitter when the hand is still, follows instantly when it moves fast
@@ -386,30 +395,71 @@ function classify(h) {
   if (I && M && R && !P) return 'b3';
   return 'open';
 }
+// two-hand mode: each hand owns one ball (position, size, gestures, shape); join only when the hands touch
+let pairMode = false, joinCount = 0;
+const G = [0, 1].map(() => ({ x: 0.5, y: 0.5, size: 1, collapse: 0, explode: 0, charged: 0, stable: { act: null, n: 0 }, hold: { what: '', since: 0 }, cool: 0, shape: 'orb', fx: OneEuro(), fy: OneEuro(), fs: OneEuro(0.6, 0.02) }));
+const VG = [0, 1].map(() => ({ x: 0.5, y: 0.5, size: 1, collapse: 0, explode: 0 }));
+const handSize = h => Math.min(2.4, Math.max(0.45, (h.hand - 0.07) / 0.15 * 0.9 + 0.5));
+function controlBall(gi, h, now) {
+  const b = G[gi];
+  b.x = b.fx(h.palm.x, now); b.y = b.fy(h.palm.y, now);
+  const sz = b.fs(handSize(h), now); if (Math.abs(sz - b.size) > 0.06) b.size = sz;
+  const raw = classify(h); b.stable = b.stable.act === raw ? { act: raw, n: b.stable.n + 1 } : { act: raw, n: 1 };
+  const act = b.stable.n >= 3 ? b.stable.act : null, side = gi ? 'right' : 'left';
+  if (act === 'fist') { b.collapse = 1; b.charged = Math.min(1, b.charged + 0.06); b.hold = { what: '', since: 0 }; return `✊ ${side}: charging`; }
+  if (act) b.collapse = 0;
+  if (act === 'open') { if (b.charged >= 0.6) { b.explode = 1.3; VG[gi].explode = 1.3; flash(`💥 ${side} burst!`); } b.charged = 0; b.hold = { what: '', since: 0 }; return ''; }
+  if (act === 'pinch') { const r = roll(h); if (b.lastPinch != null) velY += (r - b.lastPinch) * 3; b.lastPinch = r; return '🤏 Twist to rotate'; }
+  b.lastPinch = null;
+  const want = { b1: 'orb', galaxy: 'galaxy', ring: 'ring' }[act];
+  if (want && now > b.cool) {
+    b.charged = 0;
+    if (b.hold.what !== act) b.hold = { what: act, since: now };
+    if (now - b.hold.since > 450 && b.shape !== want) { b.shape = want; setShapeGroup(gi, want); b.cool = now + 900; flash(`${side}: ${SHAPES[want]}`); }
+    return `${side}: ${SHAPES[want]} (hold)`;
+  }
+  return '';
+}
 function onCameraFrame() {
   if (!camRunning) return;
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onCameraFrame); else raf = requestAnimationFrame(onCameraFrame);
   if (video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
-  const now = performance.now(), res = landmarker.detectForVideo(video, now), hands = (res.landmarks || []).map(analyse);
-  stat.dets++; stat.detMs += performance.now() - now; if (hands.length) stat.found++;
+  const now = performance.now(), res = landmarker.detectForVideo(video, now);
+  stat.dets++; stat.detMs += performance.now() - now; if ((res.landmarks || []).length) stat.found++;
+  processHands(res.landmarks || [], now);
+}
+function processHands(lms, now) {
+  const hands = lms.map(analyse).sort((p, q) => p.palm.x - q.palm.x);
   let label = '';
-  if (hands.length === 2) {
-    const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
-    {
-      C.twoHands = 1; C.ax = F.ax(a.palm.x, now); C.ay = F.ay(a.palm.y, now); C.bx = F.bx(b.palm.x, now); C.by = F.by(b.palm.y, now);
-      label = '🙌 One in each hand'; hold = { what: '', since: 0 };
+  if (!pairMode && hands.length === 2 && S.twohands) {               // enter two-hand mode: split into one shape per hand
+    pairMode = true; joinCount = 0;
+    hands.forEach((h, gi) => { const b = G[gi]; b.x = h.palm.x; b.y = h.palm.y; b.size = handSize(h); b.shape = S.shape; b.collapse = 0; b.explode = 0; b.charged = 0; Object.assign(VG[gi], { x: b.x, y: b.y, size: b.size }); });
+    flash('🙌 One shape in each hand');
+  }
+  if (pairMode) {
+    if (hands.length === 2) {
+      const hs = (hands[0].hand + hands[1].hand) / 2, touching = dist(hands[0].palm, hands[1].palm) < hs * 1.6;
+      joinCount = touching ? joinCount + 1 : 0;
+      if (joinCount >= 4) {                                          // hands touched: join into one shape
+        pairMode = false; joinCount = 0;
+        C.ax = C.bx = (G[0].x + G[1].x) / 2; C.ay = C.by = (G[0].y + G[1].y) / 2; C.size = Math.max(G[0].size, G[1].size); C.balls = 1;
+        V.ax = V.bx = C.ax; V.ay = V.by = C.ay;
+        setShape(G[0].shape, true); flash('🤝 Joined'); stable = { act: null, n: 0 };
+      } else {
+        const l0 = controlBall(0, hands[0], now), l1 = controlBall(1, hands[1], now);
+        label = touching ? '🤝 Keep them together to join...' : (l0 || l1 || '🙌 One shape in each hand');
+      }
+    } else if (hands.length === 1) {                                 // one hand: it controls the nearer shape, the other waits
+      const h = hands[0], gi = Math.abs(h.palm.x - G[0].x) <= Math.abs(h.palm.x - G[1].x) ? 0 : 1;
+      label = controlBall(gi, h, now) || '';
     }
-    stable = { act: null, n: 0 }; C.collapse = 0;
-  } else if (hands.length === 1) {
+  } else if (hands.length >= 1) {
     const h = hands[0];
-    // the shape follows the hand directly (smoothed); still hand = still shape
     const nx = F.ax(h.palm.x, now), ny = F.ay(h.palm.y, now);
-    if (C.twoHands) { C.twoHands = 0; }
     C.ax = C.bx = nx; C.ay = C.by = ny;
-    const sz = F.size(Math.min(2.4, Math.max(0.45, (h.hand - 0.07) / 0.15 * 0.9 + 0.5)), now);
-    if (Math.abs(sz - C.size) > 0.06) C.size = sz;                 // ignore tiny size wobble
-    // a gesture only counts once it has been seen steadily for 3 camera frames
+    const sz = F.size(handSize(h), now);
+    if (Math.abs(sz - C.size) > 0.06) C.size = sz;
     const raw = classify(h);
     stable = stable.act === raw ? { act: raw, n: stable.n + 1 } : { act: raw, n: 1 };
     const act = stable.n >= 3 ? stable.act : null;
@@ -418,7 +468,7 @@ function onCameraFrame() {
     else {
       if (act) C.collapse = 0;
       if (act === 'pinch') { const r = roll(h); if (lastPinch !== null) velY += (r - lastPinch) * 3; lastPinch = r; label = '🤏 Twist to rotate'; hold = { what: '', since: 0 }; }
-      else if (act === 'open') { if (charged >= 0.6) { C.explode = 1.3; V.explode = 1.3; flash('💥 Burst!'); } charged = 0; hold = { what: '', since: 0 }; label = '✋'; }
+      else if (act === 'open') { if (charged >= 0.6) { C.explode = 1.3; V.explode = 1.3; flash('💥 Burst!'); } charged = 0; hold = { what: '', since: 0 }; }
       else if (act && now > coolUntil) {
         charged = 0;
         if (act[0] === 'b') {
@@ -430,9 +480,13 @@ function onCameraFrame() {
         }
       }
     }
-  } else { charged = 0; hold = { what: '', since: 0 }; stable = { act: null, n: 0 }; C.collapse = 0; if (C.twoHands) C.twoHands = 0; }
-  const g = $('gesture'); if (now > flashT) { if (label && label !== '✋') { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
+  } else { charged = 0; hold = { what: '', since: 0 }; stable = { act: null, n: 0 }; C.collapse = 0; }
+  const g = $('gesture'); if (now > flashT) { if (label) { g.textContent = label; g.style.display = 'block'; } else g.style.display = 'none'; }
 }
+
+// test hook: feed simulated hand landmarks through the same code path as the camera
+window.__testHands = lms => processHands(lms, performance.now());
+window.__state = () => ({ pairMode, shapes: G.map(b => b.shape), shape: S.shape, balls: C.balls, G: G.map(b => [+b.x.toFixed(2), +b.y.toFixed(2), b.collapse, +b.explode.toFixed(2)]), C: [+C.ax.toFixed(2), +C.ay.toFixed(2)] });
 
 // ---------------- animate (cheap: the graphics chip moves the stars)
 let last = performance.now(), ballsNow = 1, ballMix = 1, scaleS = 1.25;
@@ -448,15 +502,20 @@ function frame(now) {
   rotY += velY * dt * 6; rotX += velX * dt * 6; velY *= Math.pow(0.04, dt); velX *= Math.pow(0.04, dt);
   if (S.autospin) rotY += dt * 0.15;
   rotX = Math.max(-1.5, Math.min(1.5, rotX));
-  const baseTilt = (S.shape === 'galaxy' || S.shape === 'ring') ? 0 : -0.9;
+  const flat = pairMode ? (G.some(b => b.shape === 'galaxy' || b.shape === 'ring')) : (S.shape === 'galaxy' || S.shape === 'ring');
+  const baseTilt = flat ? 0 : -0.9;
+  for (let gi = 0; gi < 2; gi++) { const b = G[gi], v = VG[gi]; v.x += (b.x - v.x) * kp; v.y += (b.y - v.y) * kp; v.size += (b.size - v.size) * k; v.collapse += (b.collapse - v.collapse) * k; v.explode += (b.explode - v.explode) * (1 - Math.pow(0.03, dt)); b.explode *= Math.pow(0.02, dt); }
   const [axw, ayw] = toWorld(V.ax, V.ay), [bxw, byw] = toWorld(V.bx, V.by);
   // layout: balls in a row (landscape) or a column (portrait), each sized to fit, the whole group kept on screen
-  const balls = C.twoHands ? 2 : C.balls, centres = [], hw = halfH * camera.aspect, hh = halfH;
+  const balls = pairMode ? 2 : C.balls, centres = [], hw = halfH * camera.aspect, hh = halfH, scales = [];
   const SHAPE_R = { orb: 0.45, galaxy: 1.0, ring: 1.05, heart: 0.9, helix: 1.0, sphere: 0.74 }[S.shape] || 1;
   let scale = Math.min(1.25 * V.size * unit(), Math.min(hw, hh) * 0.9 / SHAPE_R);
-  if (C.twoHands) {
-    scale = Math.min(scale, Math.min(hw, hh) * 0.55 / SHAPE_R); const rb = SHAPE_R * scale;
-    for (const [x, y] of [[axw, ayw], [bxw, byw]]) centres.push([Math.max(-hw + rb, Math.min(hw - rb, x)), Math.max(-hh + rb, Math.min(hh - rb, y))]);
+  if (pairMode) {
+    for (let gi = 0; gi < 2; gi++) {
+      const v = VG[gi], R = { orb: 0.45, galaxy: 1.0, ring: 1.05, heart: 0.9, helix: 1.0, sphere: 0.74 }[G[gi].shape] || 1;
+      const sc = Math.min(1.25 * v.size * unit() * 0.75, Math.min(hw, hh) * 0.55 / R), rb = R * sc, [x, y] = toWorld(v.x, v.y);
+      centres.push([Math.max(-hw + rb, Math.min(hw - rb, x)), Math.max(-hh + rb, Math.min(hh - rb, y))]); scales.push(sc);
+    }
   } else if (balls === 1) {
     const rb = SHAPE_R * scale; centres.push([Math.max(-hw + rb, Math.min(hw - rb, axw)), Math.max(-hh + rb, Math.min(hh - rb, ayw))]);
   } else {
@@ -474,11 +533,15 @@ function frame(now) {
   morph = Math.min(1, morph + dt / 0.7);
   const u = mat.uniforms;
   for (let g = 0; g < 4; g++) { u.uCen.value[g].set(cenNow[g][0], cenNow[g][1]); u.uCenOld.value[g].set(cenOld[g][0], cenOld[g][1]); }
-  u.uBalls.value = balls; u.uBallMix.value = 1 - Math.pow(1 - ballMix, 3); u.uScale.value = scaleS; u.uMorph.value = morphEase(morph);
-  u.uShrink.value = 1 - V.collapse * 0.9; u.uExplode.value = V.explode; u.uYaw.value = rotY; u.uPitch.value = rotX + baseTilt;
-  u.uTime.value = time; u.uSize.value = S.psize * (1 + V.collapse * 0.5); u.uTwinkle.value = S.twinkle ? 1 : 0;
+  u.uBalls.value = balls; u.uBallMix.value = 1 - Math.pow(1 - ballMix, 3); u.uMorph.value = morphEase(morph);
+  for (let gi = 0; gi < 4; gi++) {
+    if (pairMode && gi < 2) { u.uScaleG.value[gi] = scales[gi]; u.uShrinkG.value[gi] = 1 - VG[gi].collapse * 0.9; u.uExplodeG.value[gi] = VG[gi].explode; }
+    else { u.uScaleG.value[gi] = scaleS; u.uShrinkG.value[gi] = 1 - V.collapse * 0.9; u.uExplodeG.value[gi] = V.explode; }
+  }
+  u.uYaw.value = rotY; u.uPitch.value = rotX + baseTilt;
+  u.uTime.value = time; u.uSize.value = S.psize * (1 + (pairMode ? Math.max(VG[0].collapse, VG[1].collapse) : V.collapse) * 0.5); u.uTwinkle.value = S.twinkle ? 1 : 0;
   bgMat.uniforms.uTime.value = time; bg.visible = S.bgstars;
-  bloom.strength = 0.25 + S.glow / 100 * 1.4 + V.collapse * 0.6;
+  bloom.strength = 0.25 + S.glow / 100 * 1.4 + (pairMode ? Math.max(VG[0].collapse, VG[1].collapse) : V.collapse) * 0.6;
   composer.render();
   stat.frames++;
   if (now - stat.t0 > 1000) {
