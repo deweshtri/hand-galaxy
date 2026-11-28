@@ -97,9 +97,9 @@ input[type=color]{width:42px;height:30px;border:none;background:none;padding:0;c
     🤏 <b>Pinch and twist</b>: rotate<br>
     ☝️ <b>1 finger</b> (hold): one ball<br>
     ✌️ <b>2 fingers</b> (hold): split in 2 · 🤟 <b>3</b>: split in 3<br>
-    🤘 <b>Rock sign</b> (hold): galaxy · 🤙 <b>thumb + pinky</b>: ringed planet · 👍 <b>thumbs up</b>: heart<br>
+    🤘 <b>Rock sign</b> (hold): galaxy · 🤙 <b>thumb + pinky</b>: ringed planet<br>
     ✊ <b>Fist</b>: charges up · then 🖐️ <b>open your hand</b>: burst!<br>
-    🙌 <b>Two hands</b> (phone propped up): one ball in each hand · 🫶 two-hand heart<br>
+    🙌 <b>Two hands</b> (turn on in Customise): one ball in each hand<br>
     <b>No camera?</b> Drag = move · pinch = size · two-finger twist = rotate · double-tap = burst
   </div>
   <div style="margin-top:10px"><button id="closeHelp">Close</button></div>
@@ -377,7 +377,7 @@ const roll = h => Math.atan2(h.lm[9].x - h.lm[0].x, -(h.lm[9].y - h.lm[0].y));
 function classify(h) {
   const [I, M, R, P] = h.ext;
   if (h.pinch && !M && !R) return 'pinch';
-  if (!I && !M && !R && !P) return h.thumbOut ? 'heart' : 'fist';
+  if (!I && !M && !R && !P) return h.thumbOut ? 'none' : 'fist';
   if (I && M && R && P) return 'open';
   if (I && !M && !R && P) return 'galaxy';
   if (!I && !M && !R && P && h.thumbOut) return 'ring';
@@ -396,9 +396,7 @@ function onCameraFrame() {
   let label = '';
   if (hands.length === 2) {
     const [a, b] = hands.sort((p, q) => p.palm.x - q.palm.x), hs = (a.hand + b.hand) / 2;
-    if (dist(a.lm[4], b.lm[4]) < hs * 0.6 && dist(a.lm[8], b.lm[8]) < hs * 0.6) {
-      label = '🫶 Heart'; if (holdFor('heart2', 350, now) && S.shape !== 'heart' && now > coolUntil) { setShape('heart'); coolUntil = now + 900; }
-    } else {
+    {
       C.twoHands = 1; C.ax = F.ax(a.palm.x, now); C.ay = F.ay(a.palm.y, now); C.bx = F.bx(b.palm.x, now); C.by = F.by(b.palm.y, now);
       label = '🙌 One in each hand'; hold = { what: '', since: 0 };
     }
@@ -426,8 +424,8 @@ function onCameraFrame() {
         if (act[0] === 'b') {
           const n = +act[1]; label = ['', '☝️ One ball', '✌️ Split in 2', '🤟 Split in 3'][n] + ' (hold)';
           if (holdFor(act, 450, now) && C.balls !== n) { C.balls = n; if (n === 1 && S.shape !== 'orb') setShape('orb', true); flash(label.replace(' (hold)', '')); coolUntil = now + 900; }
-        } else if (act === 'galaxy' || act === 'ring' || act === 'heart') {
-          label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet', heart: '👍 Heart' }[act] + ' (hold)';
+        } else if (act === 'galaxy' || act === 'ring') {
+          label = { galaxy: '🤘 Galaxy', ring: '🤙 Ringed planet' }[act] + ' (hold)';
           if (holdFor(act, 500, now) && S.shape !== act) { setShape(act); coolUntil = now + 900; }
         }
       }
